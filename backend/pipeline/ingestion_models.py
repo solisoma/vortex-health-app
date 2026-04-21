@@ -1,0 +1,13 @@
+from pydantic import BaseModel, Field
+from typing import List, Optional
+
+class Branch(BaseModel):
+    header: str = Field(description="The heading or title of this section")
+    summary: str = Field(description="A brief summary of the content within this branch")
+    content: Optional[str] = Field(default=None, description="The raw text content of this section")
+    parent: Optional["Branch"] = Field(default=None, description="The parent branch, if this is a subsection")
+    children: Optional[List["Branch"]] = Field(default_factory=list, description="Subsections nested under this branch")
+    page_number: Optional[int] = Field(default=None, description="The physical page number where this branch starts")
+    document_id: Optional[str] = Field(default=None, description="Unique ID for the file")
+    
+Branch.model_rebuild()
