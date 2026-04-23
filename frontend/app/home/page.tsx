@@ -51,7 +51,7 @@ export default function HomePage() {
       <main className="flex flex-col flex-1 w-full max-w-2xl mx-auto px-4 pt-20 pb-28">
         {/* Hero */}
         <div className="mt-6 mb-5">
-          <h1 className="text-2xl font-bold text-text-strong">RuralCare AI Assistant</h1>
+          <h1 className="text-2xl font-bold text-primary">Votex AI Assistant</h1>
           <p className="text-sm text-text-label mt-1">
             Describe patient symptoms to begin AI-powered analysis
           </p>

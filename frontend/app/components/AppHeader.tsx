@@ -46,7 +46,7 @@ export function NavHeader({ onNavigate }: NavHeaderProps) {
             { label: "🏠  Home", path: "/home" },
             { label: "📋  Patient Records", path: "/records" },
             { label: "🔬  Image Analysis", path: "/image-analysis" },
-            { label: "⚙️  Settings", path: "/home" },
+            // { label: "⚙️  Settings", path: "/home" },
           ].map(item => (
             <button key={item.label} onClick={() => nav(item.path)}
               className="text-left px-4 py-3 rounded-xl text-sm hover:bg-white/10 transition-colors">
