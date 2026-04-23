@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Vortex AI",
+  title: "Vortex Health AI",
   description: "A comprehensive AI-powered health assistant",
 };
 
