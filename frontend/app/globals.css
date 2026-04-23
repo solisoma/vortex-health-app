@@ -20,15 +20,46 @@
   /* Status */
   --color-status-green: #4CAF50;  /* online indicator dot */
 
+  /* ── Assessment Results — extracted from design mockup ── */
+
+  /* Success / Assessment Complete card */
+  --color-success-bg: #E8F5E9;    /* light mint card background */
+  --color-success: #2E7D32;       /* green check icon + heading text */
+
+  /* Condition likelihood badges */
+  --color-likely-bg: #F5A623;     /* "LIKELY" amber badge background */
+  --color-possible-bg: #DBEAFE;   /* "POSSIBLE" light-blue badge bg */
+  --color-possible-text: #2563EB; /* "POSSIBLE" badge text */
+
+  /* Condition icon circles */
+  --color-icon-circle-amber: #FEF3C7;  /* Malaria icon bg */
+  --color-icon-circle-blue: #DBEAFE;   /* Typhoid / steps icon bg */
+  --color-icon-circle-blue-dark: #BFDBFE; /* deeper blue icon circles */
+
+  /* Severity / Danger */
+  --color-severe: #DC2626;        /* "SEVERE" badge + first aid icon */
+  --color-severe-bg: #FEE2E2;     /* severe alert row background */
+
+  /* Recommended Next Steps section */
+  --color-steps-bg: #EFF6FF;      /* steps card background */
+
+  /* Disclaimer / Warning card */
+  --color-warning-bg: #FFFBEB;    /* light amber disclaimer bg */
+  --color-warning-text: #92400E;  /* disclaimer body text */
+
   /* Borders */
   --color-border: #D1D9E6;        /* input & chip borders */
+  --color-card-border: #E5E8EF;   /* card / section divider borders */
 
-  /* Text */
+  /* Text scale */
   --color-text-heading: #FFFFFF;  /* header / button labels */
+  --color-text-body: #374151;     /* primary body text */
+  --color-text-muted: #9CA3AF;    /* timestamps, secondary info */
+  --color-text-strong: #111827;   /* bold percentages / emphasis */
   --color-text-chip: #4A6082;     /* unselected chip text */
-  --color-text-chip-active: #1565C0; /* selected chip text (Fever) */
-  --color-text-icon: #4B5563;     /* mic / camera icons */
-  --color-text-label: #6B7280;    /* "Quick Symptoms:" section label */
+  --color-text-chip-active: #1565C0; /* selected chip text */
+  --color-text-icon: #4B5563;     /* icon color */
+  --color-text-label: #6B7280;    /* section label gray */
 
   /* ── Dark mode surfaces ─────────────────────────────── */
   --color-stroke-dark: #2d3135;
