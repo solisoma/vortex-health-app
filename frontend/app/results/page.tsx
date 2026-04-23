@@ -62,12 +62,12 @@ export default function ResultsPage() {
 
       <main className="flex flex-col flex-1 w-full max-w-2xl mx-auto px-4 pt-20 pb-8 gap-4">
         {/* Assessment Complete Banner */}
-        <div className="mt-4 bg-success-bg border border-success/20 rounded-2xl px-4 py-3.5 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-success flex items-center justify-center text-white text-lg shrink-0">✓</div>
+        <div className="mt-4 bg-green-100 border border-green-200 rounded-2xl px-4 py-3.5 flex items-start gap-3">
+          <div className="w-9 h-9 rounded-full bg-green-500 flex items-center justify-center text-white text-lg shrink-0">✓</div>
           <div className="flex-1">
             <div className="flex items-center justify-between">
-              <p className="font-bold text-success text-sm">Assessment Complete</p>
-              <p className="text-xs text-text-muted">Today, 10:32 AM</p>
+              <p className="font-bold text-primary text-sm">Assessment Complete</p>
+              <p className="text-xs text-text-chip">Today, 10:32 AM</p>
             </div>
             <p className="text-xs text-text-label mt-0.5">Based on symptoms and answers provided</p>
           </div>
@@ -78,7 +78,7 @@ export default function ResultsPage() {
           <div className="flex items-center gap-2 mb-3">
             <span className="text-lg">🩺</span>
             <div>
-              <p className="text-sm font-bold text-text-strong">Possible Conditions</p>
+              <p className="text-sm font-bold text-primary">Possible Conditions</p>
               <p className="text-xs text-text-label">AI-generated guidance, not a diagnosis</p>
             </div>
           </div>
@@ -92,7 +92,7 @@ export default function ResultsPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-text-strong text-sm">{c.name}</p>
+                      <p className="font-bold text-primary text-sm">{c.name}</p>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
                           c.badge === "LIKELY"
@@ -103,11 +103,11 @@ export default function ResultsPage() {
                         }`}>
                           {c.badge}
                         </span>
-                        <span className="text-base font-bold text-text-strong">{c.probability}%</span>
+                        <span className="text-base font-bold text-primary">{c.probability}%</span>
                       </div>
                     </div>
                     <p className="text-xs text-text-label mt-0.5">{c.description}</p>
-                    <p className="text-xs text-text-body mt-1">
+                    <p className="text-xs text-text-chip mt-1">
                       <span className="font-semibold">Why: </span>{c.why}
                     </p>
                     <ConditionBar pct={c.probability} isLikely={c.isLikely} />
@@ -122,15 +122,15 @@ export default function ResultsPage() {
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-4">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-severe text-lg">❤️‍🔥</span>
-            <p className="text-sm font-bold text-text-strong">Severity Assessment</p>
+            <p className="text-sm font-bold text-primary">Severity Assessment</p>
           </div>
           <div className="bg-severe-bg rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="bg-severe text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1">
+              <span className="bg-severe text-text-chip text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1">
                 ⚠️ SEVERE
               </span>
               <div>
-                <p className="font-semibold text-text-strong text-sm">Refer to Higher Facility</p>
+                <p className="font-semibold text-primary text-sm">Refer to Higher Facility</p>
                 <p className="text-xs text-text-label mt-0.5">Patient needs prompt medical attention.</p>
               </div>
             </div>
@@ -142,7 +142,7 @@ export default function ResultsPage() {
         <div className="bg-steps-bg rounded-2xl border border-border shadow-sm p-4">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-lg">📋</span>
-            <p className="text-sm font-bold text-text-strong">Recommended Next Steps</p>
+            <p className="text-sm font-bold text-primary">Recommended Next Steps</p>
           </div>
           <div className="flex flex-col gap-3">
             {NEXT_STEPS.map((step, i) => (
@@ -151,7 +151,7 @@ export default function ResultsPage() {
                   {step.emoji}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-text-strong">{step.title}</p>
+                  <p className="text-sm font-semibold text-primary">{step.title}</p>
                   <p className="text-xs text-text-label mt-0.5 leading-relaxed">{step.desc}</p>
                 </div>
               </div>
@@ -162,8 +162,8 @@ export default function ResultsPage() {
         {/* Disclaimer */}
         <div className="bg-warning-bg border border-accent/20 rounded-2xl px-4 py-3.5 flex items-start gap-3">
           <span className="text-accent text-lg shrink-0">🛡️</span>
-          <p className="text-xs text-warning-text leading-relaxed">
-            <span className="font-bold">Important:</span> This is AI guidance only and not a medical diagnosis. Clinical judgment should be used.
+          <p className="text-xs text-text-chip leading-relaxed">
+            <span className="font-bold text-text-chip">Important:</span> This is AI guidance only and not a medical diagnosis. Clinical judgment should be used.
           </p>
         </div>
 

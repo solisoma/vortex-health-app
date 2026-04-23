@@ -64,7 +64,7 @@ export default function AssessmentPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-page-bg">
-      <BackHeader title="Patient Assessment" />
+      <BackHeader title="Patient Assessment"  />
 
       <main className="flex flex-col flex-1 w-full max-w-2xl mx-auto px-4 pt-20 pb-8">
         {/* Progress */}
@@ -83,13 +83,13 @@ export default function AssessmentPage() {
 
         {/* Patient Summary Card */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-4 mb-5">
-          <p className="text-sm font-bold text-text-strong mb-3">Patient Summary</p>
+          <p className="text-sm font-bold text-primary mb-3">Patient Summary</p>
           <div className="h-px bg-border mb-3" />
           <div className="flex items-center gap-3 mb-2.5">
             <div className="w-8 h-8 rounded-full bg-severe/10 flex items-center justify-center text-sm shrink-0">🌡️</div>
             <div>
               <span className="text-xs text-text-label">Symptoms: </span>
-              <span className="text-sm font-medium text-text-strong">{symptoms}</span>
+              <span className="text-sm font-medium text-primary">{symptoms}</span>
             </div>
           </div>
           <div className="h-px bg-border/60 mb-2.5" />
@@ -97,7 +97,7 @@ export default function AssessmentPage() {
             <div className="w-8 h-8 rounded-full bg-possible-bg flex items-center justify-center text-sm shrink-0">⏱️</div>
             <div>
               <span className="text-xs text-text-label">Duration: </span>
-              <span className="text-sm font-medium text-text-strong">
+              <span className="text-sm font-medium text-primary">
                 {answers[0] || "Not yet answered"}
               </span>
             </div>
@@ -121,7 +121,7 @@ export default function AssessmentPage() {
           <p className="text-xs font-semibold text-nav-blue uppercase tracking-wider mb-2">
             Question {current + 1} of {QUESTIONS.length}
           </p>
-          <h2 className="text-xl font-bold text-text-strong leading-snug">{q.question}</h2>
+          <h2 className="text-xl font-bold text-primary leading-snug">{q.question}</h2>
         </div>
 
         {/* Answer options */}
@@ -131,7 +131,7 @@ export default function AssessmentPage() {
               className={`w-full text-left px-5 py-3.5 rounded-xl border text-sm font-medium transition-all duration-200 ${
                 answered === opt
                   ? "bg-nav-blue text-white border-nav-blue shadow-sm scale-[1.01]"
-                  : "bg-surface text-text-body border-border hover:border-nav-blue hover:text-nav-blue hover:shadow-sm"
+                  : "bg-surface text-text-chip border-border hover:border-nav-blue hover:text-nav-blue hover:shadow-sm"
               }`}>
               {opt}
             </button>
@@ -141,7 +141,7 @@ export default function AssessmentPage() {
         {/* AI Analysis accordion */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
           <button onClick={() => setAiOpen(v => !v)}
-            className="w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-text-strong">
+            className="w-full flex items-center justify-between px-4 py-3.5 text-sm font-semibold text-primary">
             <div className="flex items-center gap-2">
               <span className="text-base">🤖</span>
               <span>AI Analysis Insight</span>
@@ -159,7 +159,7 @@ export default function AssessmentPage() {
             </div>
           </div>
           {!aiOpen && (
-            <p className="px-4 pb-3.5 text-xs text-text-muted -mt-1">Tap to expand AI reasoning</p>
+            <p className="px-4 pb-3.5 text-xs text-text-chip -mt-1">Tap to expand AI reasoning</p>
           )}
         </div>
 
