@@ -11,15 +11,21 @@ class StatefulPDFParser:
         
     def _extract_pages_from_pdf(self) -> List[str]:
         """
-        Mock function: In reality, use PyMuPDF (fitz) or PyPDF2 here
-        to extract text strictly page-by-page.
+        Extract text strictly page-by-page using pypdf.
         Returns a list of strings, where index 0 is Page 1.
         """
-        # MOCK DATA
-        return [
-            "Patient Name: John Doe. \n\nMEDICAL HISTORY:\nPatient suffered a heart attack in 2019...",
-            "...and required a stent. \n\nCURRENT MEDICATIONS:\nTaking BetaBlock-X daily.",
-        ]
+        import pypdf
+        pages = []
+        try:
+            with open(self.file_path, 'rb') as file:
+                reader = pypdf.PdfReader(file)
+                for page in reader.pages:
+                    text = page.extract_text()
+                    if text:
+                        pages.append(text)
+        except Exception as e:
+            print(f"Error reading PDF {self.file_path}: {e}")
+        return pages
 
     def process_pdf_statefully(self) -> Branch:
         """
@@ -36,7 +42,7 @@ class StatefulPDFParser:
             document_id=self.document_id
         )
 
-        current_active_header = "Introduction" 
+        current_active_header = "Introduction"  # Placeholder
 
         for page_num, page_text in enumerate(pages, start=1):
             print(f"Processing Page {page_num}...")

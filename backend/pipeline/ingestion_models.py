@@ -11,3 +11,11 @@ class Branch(BaseModel):
     document_id: Optional[str] = Field(default=None, description="Unique ID for the file")
     
 Branch.model_rebuild()
+
+class SplitSection(BaseModel):
+    header: str = Field(description="The heading or title of this section")
+    content: str = Field(description="The raw text content of this section")
+
+class SplitSectionList(BaseModel):
+    sections: List[SplitSection]
+    

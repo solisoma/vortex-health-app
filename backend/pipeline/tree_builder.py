@@ -1,11 +1,18 @@
 from typing import List, Optional
-from .ingestion_models import Branch
+from openrouter import OpenRouter
+from .ingestion_models import Branch, SplitSectionList
+import os
+from utils import get_json_schema_for_model
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
 
 class TreeBuilder:
     def __init__(self, document_id: str):
         self.document_id = document_id
-        # TODO: Initialize your Gemma 4 LLM client here
-        #self.llm = Ollama(model="gemma")
+        self.client = OpenRouter(
+            api_key=os.getenv("OPENROUTER_API_KEY"),
+        )
     
     def _ask_llm_to_split(self, text: str, previous_context: Optional[str] = None) -> List[dict]:
         """
@@ -14,11 +21,51 @@ class TreeBuilder:
         Returns a list of dicts: [{"header": "...", "content": "..."}, ...]
         If the text is atomic (cannot be split), return an empty list [].
         """
-        # TODO: Implement actual LLM call to Gemma here
-        # Prompt: "Read this medical text. If it contains distinct sub-sections, 
-        # split them and return JSON with 'header' and 'content'. 
-        # If it is a single atomic thought, return an empty list."
-        return []
+        system_prompt = (
+            "You are a medical text analyzer. If the provided text contains distinct logical sub-sections, "
+            "split them and return a JSON object with a 'sections' array, providing a 'header' and 'content' for each section. "
+            "We may provide the 'Previous context' from the prior page. Use it ONLY to title the first section if it is clearly a continuation of that previous topic. If the text introduces a new topic, ignore the previous context and create an appropriate new header. "
+            "If it is a single atomic thought and cannot be split logically, return a JSON object with a single-element 'sections' array "
+            "containing a 'header' summarizing it and the original 'content'.\n\n"
+            "Example Output (Non-Atomic, multiple sections):\n"
+            "{\n"
+            '  "sections": [\n'
+            '    {"header": "Patient History", "content": "The patient has a history of..."},\n'
+            '    {"header": "Current Medications", "content": "Taking 50mg of..."}\n'
+            "  ]\n"
+            "}\n\n"
+            "Example Output (Atomic, single unified section):\n"
+            "{\n"
+            '  "sections": [\n'
+            '    {"header": "Surgical Procedure Details", "content": "The entire text here is a single logical flow about the surgery..."}\n'
+            "  ]\n"
+            "}"
+        )
+        user_prompt = ""
+        if previous_context:
+            user_prompt += f"Previous context (from previous page): {previous_context}\n\n"
+        user_prompt += f"Text to analyze:\n{text}"
+
+        try:
+            response = self.client.chat.send(
+                model="google/gemma-4-26b-a4b-it",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                response_format=get_json_schema_for_model(SplitSectionList),
+                temperature=0
+            )
+            data = response.choices[0].message.content
+            print("DATA", data)
+            if isinstance(data, str):
+                import json
+                data = json.loads(data)
+            result = data.get("sections", [])
+            return result
+        except Exception as e:
+            print(f"Error calling OpenRouter for split: {e}")
+            return []
 
     def build_branch_recursive(self, text: str, current_page: int, previous_context: Optional[str] = None) -> Branch:
         """
@@ -27,11 +74,13 @@ class TreeBuilder:
         """
         sub_sections = self._ask_llm_to_split(text, previous_context)
 
-        if not sub_sections:
+        if len(sub_sections) <= 1:
+            header = sub_sections[0]["header"] if sub_sections else "Atomic Node"
+            content = sub_sections[0]["content"] if sub_sections else text
             return Branch(
-                header="Atomic Node", 
+                header=header, 
                 summary="",           
-                content=text,         
+                content=content,         
                 children=[],
                 page_number=current_page,
                 document_id=self.document_id
@@ -47,7 +96,7 @@ class TreeBuilder:
             children_branches.append(child_branch)
             
         parent_branch = Branch(
-            header="Parent Node", 
+            header=f"{self.document_id} - {current_page}", 
             summary="",           
             content=None,         
             children=children_branches,
@@ -64,9 +113,24 @@ class TreeBuilder:
         """
         Pass text to Gemma to generate a highly concise summary.
         """
-        # TODO: Implement actual LLM call
-        # Prompt: "Write a 1-2 sentence summary of the following text."
-        return "Mock summary generated by Gemma."
+        system_prompt = (
+            "You are a highly concise summarization assistant. "
+            "Write a 1-2 sentence summary of the text provided by the user. "
+            "Respond directly with the summary, no introductory words."
+        )
+        try:
+            response = self.client.chat.send(
+                model="google/gemma-4-26b-a4b-it",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": text}
+                ],
+                temperature=0
+            )
+            return response.choices[0].message.content.strip()
+        except Exception as e:
+            print(f"Error calling OpenRouter for summary: {e}")
+            return "Summary unavailable."
 
     def summarize_tree_recursive(self, node: Branch):
         """

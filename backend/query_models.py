@@ -37,3 +37,15 @@ class ResearchResponse(BaseModel):
     all_citations: List[PageCitation] = Field(
         description="A master list of all unique pages used to generate this entire response."
     )
+
+json_schema = ChartConfiguration.model_json_schema()
+print(
+    {
+        "type": "json_schema",
+        "json_schema": {
+            "name": json_schema["title"],
+            "strict": True,
+            "schema": json_schema
+        }
+    }
+)
