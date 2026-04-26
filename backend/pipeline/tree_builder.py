@@ -9,10 +9,20 @@ load_dotenv(override=True)
 
 class TreeBuilder:
     def __init__(self, document_id: str):
+        use_ollama = os.getenv("OLLAMA_ENABLED", "false").lower() == "true"
+
         self.document_id = document_id
-        self.client = OpenRouter(
-            api_key=os.getenv("OPENROUTER_API_KEY"),
-        )
+        self.model = os.getenv("TREE_BUILDER_MODEL")
+        if use_ollama:
+            self.client = OpenRouter(
+                base_url="http://localhost:11434/api",
+                api_key="ollama",
+            )
+        else:
+            self.client = OpenRouter(
+                api_key=os.getenv("LLM_API_KEY"),
+                base_url=os.getenv("LLM_BASE_URL") if os.getenv("LLM_BASE_URL") else None
+            )
     
     def _ask_llm_to_split(self, text: str, previous_context: Optional[str] = None) -> List[dict]:
         """
@@ -48,7 +58,7 @@ class TreeBuilder:
 
         try:
             response = self.client.chat.send(
-                model="google/gemma-4-26b-a4b-it",
+                model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -57,7 +67,6 @@ class TreeBuilder:
                 temperature=0
             )
             data = response.choices[0].message.content
-            print("DATA", data)
             if isinstance(data, str):
                 import json
                 data = json.loads(data)
@@ -67,47 +76,56 @@ class TreeBuilder:
             print(f"Error calling OpenRouter for split: {e}")
             return []
 
-    def build_branch_recursive(self, text: str, current_page: int, previous_context: Optional[str] = None) -> Branch:
+    def build_branch_recursive(self, text: str, current_page: int, previous_context: Optional[str] = None) -> List[Branch]:
         """
-        Recursively splits text into smaller branches until it hits atomic leaf nodes.
-        previous_context is passed to tell the LLM what section the prior page ended on.
+        Recursively splits text into semantic branches.
+        Returns a LIST of branches — avoiding a dummy wrapper layer.
+        - Atomic text (1 section) → returns [single leaf Branch]
+        - Multiple sections → returns [branch_A, branch_B, ...] each of which
+          may recursively have their own children.
         """
         sub_sections = self._ask_llm_to_split(text, previous_context)
 
+        # ── Atomic / single section: return as a leaf ──
         if len(sub_sections) <= 1:
             header = sub_sections[0]["header"] if sub_sections else "Atomic Node"
             content = sub_sections[0]["content"] if sub_sections else text
-            return Branch(
-                header=header, 
-                summary="",           
-                content=content,         
+            return [Branch(
+                header=header,
+                summary="",
+                content=content,
                 children=[],
                 page_number=current_page,
                 document_id=self.document_id
-            )
-            
-        children_branches = []
+            )]
+
+        # ── Multiple sections: recurse into each ──
+        top_level_branches = []
         for section in sub_sections:
-            child_branch = self.build_branch_recursive(
-                text=section["content"], 
+            sub_branches = self.build_branch_recursive(
+                text=section["content"],
                 current_page=current_page
             )
-            child_branch.header = section["header"]
-            children_branches.append(child_branch)
-            
-        parent_branch = Branch(
-            header=f"{self.document_id} - {current_page}", 
-            summary="",           
-            content=None,         
-            children=children_branches,
-            page_number=current_page,
-            document_id=self.document_id
-        )
-        
-        for child in children_branches:
-            child.parent = parent_branch
-            
-        return parent_branch
+
+            if len(sub_branches) == 1:
+                # Section didn't split further — it's a leaf, just set its header
+                sub_branches[0].header = section["header"]
+                top_level_branches.append(sub_branches[0])
+            else:
+                # Section split further — wrap its children under a named parent
+                parent = Branch(
+                    header=section["header"],
+                    summary="",
+                    content=None,
+                    children=sub_branches,
+                    page_number=current_page,
+                    document_id=self.document_id
+                )
+                for child in sub_branches:
+                    child.parent = parent
+                top_level_branches.append(parent)
+
+        return top_level_branches
 
     def _ask_llm_to_summarize(self, text: str) -> str:
         """
@@ -120,7 +138,7 @@ class TreeBuilder:
         )
         try:
             response = self.client.chat.send(
-                model="google/gemma-4-26b-a4b-it",
+                model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": text}

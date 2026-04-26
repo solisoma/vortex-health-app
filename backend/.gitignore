@@ -1,5 +1,6 @@
 # Project specific
-output.json
+*.json
+query_result.json
 *.pdf
 
 # Environments (Crucial to ignore!)

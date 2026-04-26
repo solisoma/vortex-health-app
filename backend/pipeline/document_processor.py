@@ -46,13 +46,13 @@ class StatefulPDFParser:
 
         for page_num, page_text in enumerate(pages, start=1):
             print(f"Processing Page {page_num}...")
-            page_root_branch = self.tree_builder.build_branch_recursive(
-                text=page_text, 
+            page_branches = self.tree_builder.build_branch_recursive(
+                text=page_text,
                 current_page=page_num,
                 previous_context=current_active_header
             )
-            master_document_branch.children.append(page_root_branch)
-            last_leaf = self._get_last_leaf_node(page_root_branch)
+            master_document_branch.children.extend(page_branches)
+            last_leaf = self._get_last_leaf_node(page_branches[-1])
             if last_leaf:
                 current_active_header = last_leaf.header
                 

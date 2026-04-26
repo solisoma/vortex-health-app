@@ -28,24 +28,12 @@ class ResearchResponse(BaseModel):
     narrative_summary: Optional[str] = Field(
         description="A conversational summary of the findings, explaining trends or answering the direct question."
     )
-    data_table: Optional[List[DynamicDataRow]] = Field(
-        description="Use for detailed patient-level data extraction. Contains dynamic columns."
-    )
-    chart: Optional[ChartConfiguration] = Field(
-        description="Use if the data can be visualized into a trend, comparison, or distribution."
-    )
+    # data_table: Optional[List[DynamicDataRow]] = Field(
+    #     description="Use for detailed patient-level data extraction. Contains dynamic columns."
+    # )
+    # chart: Optional[ChartConfiguration] = Field(
+    #     description="Use if the data can be visualized into a trend, comparison, or distribution."
+    # )
     all_citations: List[PageCitation] = Field(
         description="A master list of all unique pages used to generate this entire response."
     )
-
-json_schema = ChartConfiguration.model_json_schema()
-print(
-    {
-        "type": "json_schema",
-        "json_schema": {
-            "name": json_schema["title"],
-            "strict": True,
-            "schema": json_schema
-        }
-    }
-)

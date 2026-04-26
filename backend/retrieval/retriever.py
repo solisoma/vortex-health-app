@@ -1,0 +1,224 @@
+import json
+import os
+import re
+from dataclasses import dataclass
+from typing import List, Optional
+from dotenv import load_dotenv
+from openrouter import OpenRouter
+from query_models import ResearchResponse
+from utils import get_json_schema_for_model
+from .retrieval_models import RouterResponse
+
+load_dotenv(override=True)
+
+
+@dataclass
+class ContextChunk:
+    """A single piece of retrieved context, collected during tree traversal."""
+    content: str
+    header: str
+    page_number: Optional[int]
+    document_id: Optional[str]
+    source: str  # "summary" or "content"
+
+    def format(self) -> str:
+        return (
+            f"[{self.source.upper()}] {self.header} "
+            f"(Page {self.page_number}, Doc: {self.document_id})\n"
+            f"{self.content}"
+        )
+
+
+class DocumentRetriever:
+    """
+    Traverses the RAPTOR document tree using LLM-guided routing.
+    No vectors needed — the LLM decides which branches are relevant at each level.
+    """
+
+    def __init__(self, tree_path: str = "output.json"):
+        with open(tree_path, "r", encoding="utf-8") as f:
+            self.tree = json.load(f)
+        use_ollama = os.getenv("OLLAMA_ENABLED", "false").lower() == "true"
+        self.model = os.getenv("RETRIEVAL_MODEL")
+        if use_ollama:
+            self.client = OpenRouter(
+                base_url="http://localhost:11434/api",
+                api_key="ollama",
+            )
+        else:
+            self.client = OpenRouter(
+                api_key=os.getenv("LLM_API_KEY"),
+                base_url=os.getenv("LLM_BASE_URL") if os.getenv("LLM_BASE_URL") else None
+            )
+        self._collected: List[ContextChunk] = []
+
+    def _ask_router(self, children: list, query: str) -> RouterResponse:
+        """
+        Presents all sibling summaries to the LLM in a single call.
+        Returns only the relevant children and what action to take on each.
+        The LLM also decides whether a summary-level answer suffices or specific detail is needed.
+        """
+        children_text = "\n".join([
+            f"[{i}] Header: {c.get('header', 'Untitled')}\n"
+            f"    Summary: {c.get('summary') or 'No summary available.'}"
+            for i, c in enumerate(children)
+        ])
+
+        prompt = (
+            f"Query: {query}\n\n"
+            f"Below are child sections of a document.\n\n"
+            f"Your task:\n"
+            f"1. Identify which children are relevant to the query (omit the rest entirely).\n"
+            f"2. For each relevant child, assign an action:\n\n"
+            f"   DEFAULT: always choose DRILL.\n\n"
+            f"   ONLY choose ANSWER if the query is explicitly summarizing in tone — "
+            f"i.e. it uses words like 'summarize', 'overview', 'what is ... about', "
+            f"'briefly describe', 'give me a general idea', or is clearly asking for "
+            f"a high-level understanding rather than specific details.\n\n"
+            f"   In all other cases — specific facts, values, mechanisms, lists, "
+            f"procedures, comparisons, dates, names — choose DRILL so we can retrieve "
+            f"the actual content.\n\n"
+            f"Children:\n{children_text}"
+        )
+
+        response = self.client.chat.send(
+            model=self.model,
+            messages=[{"role": "user", "content": prompt}],
+            response_format=get_json_schema_for_model(RouterResponse),
+            temperature=0
+        )
+
+        data = response.choices[0].message.content
+        if isinstance(data, str):
+            data = json.loads(data)
+        return RouterResponse(**data)
+
+    def _search(self, node: dict, query: str):
+        """
+        Recursively traverses the RAPTOR tree.
+        - Leaf nodes: collect content directly.
+        - Non-leaf nodes: ask the router which children are relevant and with what action.
+        """
+        children = node.get("children", [])
+
+        # ── Leaf node: collect raw content ──
+        if not children:
+            content = node.get("content") or node.get("summary", "")
+            if content:
+                self._collected.append(ContextChunk(
+                    content=content,
+                    header=node.get("header", ""),
+                    page_number=node.get("page_number"),
+                    document_id=node.get("document_id"),
+                    source="content"
+                ))
+            return
+
+        # ── Non-leaf node: route through LLM ──
+        try:
+            router_response = self._ask_router(children, query)
+        except Exception as e:
+            print(f"  [Router error] {e}")
+            return
+
+        if not router_response.relevant_children:
+            print(f"  [Router] No relevant children found under '{node.get('header')}'")
+            return
+
+        for decision in router_response.relevant_children:
+            idx = decision.index
+            if idx < 0 or idx >= len(children):
+                print(f"  [Router] Invalid index {idx}, skipping.")
+                continue
+
+            child = children[idx]
+            print(f"  → [{decision.action}] {child.get('header', 'Untitled')}")
+
+            if decision.action == "ANSWER":
+                # Summary is enough — collect it and stop here
+                summary = child.get("summary", "")
+                if summary:
+                    self._collected.append(ContextChunk(
+                        content=summary,
+                        header=child.get("header", ""),
+                        page_number=child.get("page_number"),
+                        document_id=child.get("document_id"),
+                        source="summary"
+                    ))
+
+            elif decision.action == "DRILL":
+                # Need more detail — recurse into this child
+                self._search(child, query)
+
+    def _generate_final_answer(self, query: str) -> ResearchResponse:
+        """
+        Takes all collected context chunks and asks the LLM to produce
+        a structured ResearchResponse with citations.
+        """
+        if not self._collected:
+            return ResearchResponse(
+                narrative_summary="No relevant information was found in the document for this query.",
+                data_table=None,
+                chart=None,
+                all_citations=[]
+            )
+
+        context_text = "\n\n---\n\n".join([chunk.format() for chunk in self._collected])
+
+        system_prompt = (
+            "You are a medical research assistant. "
+            "Answer the user's query using ONLY the provided context. "
+            "Be precise. Include page-level citations for every claim you make."
+        )
+        user_prompt = f"Query: {query}\n\nContext:\n{context_text}"
+
+        response = self.client.chat.send(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            response_format=get_json_schema_for_model(ResearchResponse, strict=False),
+            temperature=0
+        )
+
+        raw = response.choices[0].message.content
+
+        try:
+            data = json.loads(raw) if isinstance(raw, str) else raw
+            return ResearchResponse(**data)
+        except (json.JSONDecodeError, Exception) as e:
+            print(f"  [Warning] Full JSON parse failed ({e}). Attempting partial extraction...")
+
+            # Fallback: pull out whatever we can via regex
+            narrative_match = re.search(
+                r'"narrative_summary"\s*:\s*"(.*?)"(?:\s*,|\s*})',
+                raw,
+                re.DOTALL
+            )
+            narrative = narrative_match.group(1).replace('\\n', '\n') if narrative_match else (
+                "Response was generated but could not be fully parsed due to length."
+            )
+
+            return ResearchResponse(
+                narrative_summary=narrative,
+                data_table=None,
+                chart=None,
+                all_citations=[]
+            )
+
+    def query(self, user_query: str) -> ResearchResponse:
+        """
+        Main entry point. Runs the full retrieval pipeline:
+        1. LLM-guided tree traversal to collect relevant context
+        2. Final LLM call to generate the structured ResearchResponse
+        """
+        self._collected = []  # Reset for each new query
+
+        print(f"\nQuery: '{user_query}'")
+        print("Starting tree traversal...")
+        self._search(self.tree, user_query)
+        print(f"\nTraversal complete. Collected {len(self._collected)} context chunk(s).")
+
+        print("Generating final answer...")
+        return self._generate_final_answer(user_query)
