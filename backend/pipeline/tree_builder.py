@@ -1,5 +1,5 @@
 from typing import List, Optional
-from openrouter import OpenRouter
+from openai import OpenAI
 from .ingestion_models import Branch, SplitSectionList, ClusteringResponse
 import json
 import os
@@ -16,12 +16,12 @@ class TreeBuilder:
         self.document_id = document_id
         self.model = os.getenv("TREE_BUILDER_MODEL")
         if use_ollama:
-            self.client = OpenRouter(
-                base_url="http://localhost:11434/api",
+            self.client = OpenAI(
+                base_url="http://localhost:11434/v1",
                 api_key="ollama",
             )
         else:
-            self.client = OpenRouter(
+            self.client = OpenAI(
                 api_key=os.getenv("LLM_API_KEY"),
                 base_url=os.getenv("LLM_BASE_URL") if os.getenv("LLM_BASE_URL") else None
             )
@@ -59,7 +59,7 @@ class TreeBuilder:
         user_prompt += f"Text to analyze:\n{text}"
 
         try:
-            response = self.client.chat.send(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -136,7 +136,7 @@ class TreeBuilder:
             "Respond directly with the summary, no introductory words."
         )
         try:
-            response = self.client.chat.send(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -171,7 +171,7 @@ class TreeBuilder:
             f"  - The summary guides navigation, so precision matters more than brevity."
         )
         try:
-            response = self.client.chat.send(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0
@@ -263,7 +263,7 @@ class TreeBuilder:
             )
 
             try:
-                response = self.client.chat.send(
+                response = self.client.chat.completions.create(
                     model=self.model,
                     messages=[{"role": "user", "content": prompt}],
                     response_format=get_json_schema_for_model(ClusteringResponse),

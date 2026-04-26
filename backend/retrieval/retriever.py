@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional
 from dotenv import load_dotenv
-from openrouter import OpenRouter
+from openai import OpenAI
 from query_models import ResearchResponse
 from utils import get_json_schema_for_model
 from .retrieval_models import RouterResponse
@@ -41,12 +41,12 @@ class DocumentRetriever:
         use_ollama = os.getenv("OLLAMA_ENABLED", "false").lower() == "true"
         self.model = os.getenv("RETRIEVAL_MODEL")
         if use_ollama:
-            self.client = OpenRouter(
-                base_url="http://localhost:11434/api",
+            self.client = OpenAI(
+                base_url="http://localhost:11434/v1",
                 api_key="ollama",
             )
         else:
-            self.client = OpenRouter(
+            self.client = OpenAI(
                 api_key=os.getenv("LLM_API_KEY"),
                 base_url=os.getenv("LLM_BASE_URL") if os.getenv("LLM_BASE_URL") else None
             )
@@ -60,14 +60,14 @@ class DocumentRetriever:
         Returns only the relevant children and what action to take on each.
         """
         from concurrent.futures import ThreadPoolExecutor
-        from .retrieval_models import RouterDecision
+        from .retrieval_models import ChildDecision
 
         batches = [
             (start, children[start : start + batch_size])
             for start in range(0, len(children), batch_size)
         ]
 
-        def route_batch(args: tuple) -> List[RouterDecision]:
+        def route_batch(args: tuple) -> List[ChildDecision]:
             global_offset, batch = args
 
             children_text = "\n".join([
@@ -94,7 +94,7 @@ class DocumentRetriever:
             )
 
             try:
-                response = self.client.chat.send(
+                response = self.client.chat.completions.create(
                     model=self.model,
                     messages=[{"role": "user", "content": prompt}],
                     response_format=get_json_schema_for_model(RouterResponse),
@@ -117,7 +117,7 @@ class DocumentRetriever:
                     remapped_decisions.append(decision)
             return remapped_decisions
 
-        all_decisions: List[RouterDecision] = []
+        all_decisions: List[ChildDecision] = []
         max_workers = min(len(batches), 10)
 
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -210,11 +210,12 @@ class DocumentRetriever:
         system_prompt = (
             "You are a medical research assistant. "
             "Answer the user's query using ONLY the provided context. "
-            "Be precise. Include page-level citations for every claim you make."
+            # "Be precise. Include page-level citations for every claim you make."
+            "Be precise"
         )
         user_prompt = f"Query: {query}\n\nContext:\n{context_text}"
 
-        response = self.client.chat.send(
+        response = self.client.chat.completions.create(
             model=self.model,
             messages=[
                 {"role": "system", "content": system_prompt},

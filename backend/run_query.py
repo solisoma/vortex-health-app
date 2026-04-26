@@ -12,7 +12,7 @@ def main():
     user_query = sys.argv[1]
 
     # Default tree path; can be overridden with a second argument
-    tree_path = sys.argv[2] if len(sys.argv) > 2 else "output1.json"
+    tree_path = sys.argv[2] if len(sys.argv) > 2 else "output.json"
 
     retriever = DocumentRetriever(tree_path=tree_path)
     result = retriever.query(user_query)
@@ -34,10 +34,10 @@ def main():
     #     for point in result.chart.data_points:
     #         print(f"  {point.label}: {point.value}")
 
-    if result.all_citations:
-        print(f"\nCitations ({len(result.all_citations)}):")
-        for c in result.all_citations:
-            print(f"  [{c.document_id} | Page {c.page_number}] \"{c.exact_quote}\"")
+    # if result.all_citations:
+    #     print(f"\nCitations ({len(result.all_citations)}):")
+    #     for c in result.all_citations:
+    #         print(f"  [{c.document_id} | Page {c.page_number}] \"{c.exact_quote}\"")
 
     print("\n" + "=" * 50)
 

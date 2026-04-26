@@ -34,6 +34,6 @@ class ResearchResponse(BaseModel):
     # chart: Optional[ChartConfiguration] = Field(
     #     description="Use if the data can be visualized into a trend, comparison, or distribution."
     # )
-    all_citations: List[PageCitation] = Field(
-        description="A master list of all unique pages used to generate this entire response."
-    )
+    # all_citations: List[PageCitation] = Field(
+    #     description="A master list of all unique pages used to generate this entire response."
+    # )
