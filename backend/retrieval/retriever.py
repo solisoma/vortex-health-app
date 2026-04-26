@@ -52,46 +52,80 @@ class DocumentRetriever:
             )
         self._collected: List[ContextChunk] = []
 
-    def _ask_router(self, children: list, query: str) -> RouterResponse:
+    def _ask_router(self, children: list, query: str, batch_size: int = 50) -> RouterResponse:
         """
-        Presents all sibling summaries to the LLM in a single call.
+        Presents sibling summaries to the LLM. If the number of children exceeds
+        batch_size, it splits them into batches and queries the router concurrently
+        to avoid context window explosion.
         Returns only the relevant children and what action to take on each.
-        The LLM also decides whether a summary-level answer suffices or specific detail is needed.
         """
-        children_text = "\n".join([
-            f"[{i}] Header: {c.get('header', 'Untitled')}\n"
-            f"    Summary: {c.get('summary') or 'No summary available.'}"
-            for i, c in enumerate(children)
-        ])
+        from concurrent.futures import ThreadPoolExecutor
+        from .retrieval_models import RouterDecision
 
-        prompt = (
-            f"Query: {query}\n\n"
-            f"Below are child sections of a document.\n\n"
-            f"Your task:\n"
-            f"1. Identify which children are relevant to the query (omit the rest entirely).\n"
-            f"2. For each relevant child, assign an action:\n\n"
-            f"   DEFAULT: always choose DRILL.\n\n"
-            f"   ONLY choose ANSWER if the query is explicitly summarizing in tone — "
-            f"i.e. it uses words like 'summarize', 'overview', 'what is ... about', "
-            f"'briefly describe', 'give me a general idea', or is clearly asking for "
-            f"a high-level understanding rather than specific details.\n\n"
-            f"   In all other cases — specific facts, values, mechanisms, lists, "
-            f"procedures, comparisons, dates, names — choose DRILL so we can retrieve "
-            f"the actual content.\n\n"
-            f"Children:\n{children_text}"
-        )
+        batches = [
+            (start, children[start : start + batch_size])
+            for start in range(0, len(children), batch_size)
+        ]
 
-        response = self.client.chat.send(
-            model=self.model,
-            messages=[{"role": "user", "content": prompt}],
-            response_format=get_json_schema_for_model(RouterResponse),
-            temperature=0
-        )
+        def route_batch(args: tuple) -> List[RouterDecision]:
+            global_offset, batch = args
 
-        data = response.choices[0].message.content
-        if isinstance(data, str):
-            data = json.loads(data)
-        return RouterResponse(**data)
+            children_text = "\n".join([
+                f"[{i}] Header: {c.get('header', 'Untitled')}\n"
+                f"    Summary: {c.get('summary') or 'No summary available.'}"
+                for i, c in enumerate(batch)
+            ])
+
+            prompt = (
+                f"Query: {query}\n\n"
+                f"Below are child sections of a document.\n\n"
+                f"Your task:\n"
+                f"1. Identify which children are relevant to the query (omit the rest entirely).\n"
+                f"2. For each relevant child, assign an action:\n\n"
+                f"   DEFAULT: always choose DRILL.\n\n"
+                f"   ONLY choose ANSWER if the query is explicitly summarizing in tone — "
+                f"i.e. it uses words like 'summarize', 'overview', 'what is ... about', "
+                f"'briefly describe', 'give me a general idea', or is clearly asking for "
+                f"a high-level understanding rather than specific details.\n\n"
+                f"   In all other cases — specific facts, values, mechanisms, lists, "
+                f"procedures, comparisons, dates, names — choose DRILL so we can retrieve "
+                f"the actual content.\n\n"
+                f"Children:\n{children_text}"
+            )
+
+            try:
+                response = self.client.chat.send(
+                    model=self.model,
+                    messages=[{"role": "user", "content": prompt}],
+                    response_format=get_json_schema_for_model(RouterResponse),
+                    temperature=0
+                )
+                data = response.choices[0].message.content
+                if isinstance(data, str):
+                    data = json.loads(data)
+                batch_result = RouterResponse(**data)
+            except Exception as e:
+                print(f"  [Router error] batch at offset {global_offset}: {e}")
+                return []
+
+            # Remap local batch indices to global indices in the original list
+            remapped_decisions = []
+            for decision in batch_result.relevant_children:
+                local_idx = decision.index
+                if 0 <= local_idx < len(batch):
+                    decision.index = global_offset + local_idx
+                    remapped_decisions.append(decision)
+            return remapped_decisions
+
+        all_decisions: List[RouterDecision] = []
+        max_workers = min(len(batches), 10)
+
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # We don't care about order here since we just need the list of relevant children
+            for batch_decisions in executor.map(route_batch, batches):
+                all_decisions.extend(batch_decisions)
+
+        return RouterResponse(relevant_children=all_decisions)
 
     def _search(self, node: dict, query: str):
         """
@@ -125,6 +159,8 @@ class DocumentRetriever:
             print(f"  [Router] No relevant children found under '{node.get('header')}'")
             return
 
+        drill_children = []
+
         for decision in router_response.relevant_children:
             idx = decision.index
             if idx < 0 or idx >= len(children):
@@ -145,10 +181,16 @@ class DocumentRetriever:
                         document_id=child.get("document_id"),
                         source="summary"
                     ))
-
             elif decision.action == "DRILL":
-                # Need more detail — recurse into this child
-                self._search(child, query)
+                drill_children.append(child)
+
+        # ── Traverse all DRILL branches concurrently ──
+        if drill_children:
+            from concurrent.futures import ThreadPoolExecutor
+            max_workers = min(len(drill_children), 10)
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                # Pass query to each child search
+                list(executor.map(lambda c: self._search(c, query), drill_children))
 
     def _generate_final_answer(self, query: str) -> ResearchResponse:
         """
