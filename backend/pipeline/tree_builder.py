@@ -1,6 +1,7 @@
 from typing import List, Optional
 from openrouter import OpenRouter
-from .ingestion_models import Branch, SplitSectionList
+from .ingestion_models import Branch, SplitSectionList, ClusteringResponse
+import json
 import os
 from utils import get_json_schema_for_model
 from dotenv import load_dotenv
@@ -164,6 +165,101 @@ class TreeBuilder:
             self.summarize_tree_recursive(child)
         combined_child_summaries = " ".join([child.summary for child in node.children])
         node.summary = self._ask_llm_to_summarize(combined_child_summaries)
+
+    def _ask_llm_to_cluster(self, children: List[Branch], max_size: int) -> ClusteringResponse:
+        """
+        Asks the LLM to group the given children into semantic clusters.
+        Each cluster should have at most max_size members.
+        Returns a ClusteringResponse with cluster names and child index assignments.
+        """
+        children_text = "\n".join([
+            f"[{i}] {c.header}: {c.summary}"
+            for i, c in enumerate(children)
+        ])
+
+        prompt = (
+            f"You are organizing a document's sections into semantic clusters.\n\n"
+            f"Group the following {len(children)} sections into thematic clusters.\n"
+            f"Rules:\n"
+            f"  - Each cluster must have AT MOST {max_size} members.\n"
+            f"  - Every section index must appear in exactly one cluster.\n"
+            f"  - Give each cluster a short, descriptive name (3-6 words).\n"
+            f"  - Group by semantic similarity, not by order.\n\n"
+            f"Sections:\n{children_text}"
+        )
+
+        try:
+            response = self.client.chat.send(
+                model=self.model,
+                messages=[{"role": "user", "content": prompt}],
+                response_format=get_json_schema_for_model(ClusteringResponse),
+                temperature=0
+            )
+            data = response.choices[0].message.content
+            if isinstance(data, str):
+                data = json.loads(data)
+            return ClusteringResponse(**data)
+        except Exception as e:
+            print(f"  [Cluster error] {e}")
+            # Fallback: put all children in one cluster
+            return ClusteringResponse(clusters=[
+                {"cluster_name": "General", "child_indices": list(range(len(children)))}
+            ])
+
+    def cluster_tree_recursive(self, node: Branch, N: int = 5):
+        """
+        Post-processing pass that enforces a maximum fanout of N children per node.
+        Traverses bottom-up: deepest nodes are clustered first.
+        If a resulting cluster still has > N children (uneven LLM split), it is
+        recursively clustered again until the invariant holds.
+        """
+        if not node.children:
+            return  # Leaf node — nothing to cluster
+
+        # ── Bottom-up: cluster children's subtrees first ──
+        for child in node.children:
+            self.cluster_tree_recursive(child, N)
+
+        # ── Check if this node's children exceed the limit ──
+        if len(node.children) <= N:
+            return  # Already within limit
+
+        print(f"  [Cluster] '{node.header}' has {len(node.children)} children → clustering into groups of ≤{N}")
+
+        clustering = self._ask_llm_to_cluster(node.children, max_size=N)
+
+        cluster_nodes = []
+        for assignment in clustering.clusters:
+            # Resolve indices safely
+            cluster_children = [
+                node.children[i]
+                for i in assignment.child_indices
+                if 0 <= i < len(node.children)
+            ]
+            if not cluster_children:
+                continue
+
+            # Summarize the cluster from its children's existing summaries
+            combined = " ".join(c.summary for c in cluster_children if c.summary)
+            cluster_summary = self._ask_llm_to_summarize(combined)
+
+            cluster_node = Branch(
+                header=assignment.cluster_name,
+                summary=cluster_summary,
+                content=None,
+                children=cluster_children,
+                page_number=cluster_children[0].page_number,
+                document_id=self.document_id
+            )
+            cluster_nodes.append(cluster_node)
+
+            # If the LLM made an uneven split and this cluster still has > N children,
+            # recurse immediately to enforce the invariant.
+            if len(cluster_children) > N:
+                self.cluster_tree_recursive(cluster_node, N)
+
+        # Replace this node's children with the new cluster nodes
+        node.children = cluster_nodes
     
     def process_document(self, raw_text: str, starting_page: int) -> Branch:
         """

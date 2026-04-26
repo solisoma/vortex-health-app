@@ -18,4 +18,12 @@ class SplitSection(BaseModel):
 
 class SplitSectionList(BaseModel):
     sections: List[SplitSection]
-    
+
+class ClusterAssignment(BaseModel):
+    cluster_name: str = Field(description="A concise, descriptive name for this semantic cluster")
+    child_indices: List[int] = Field(description="0-based indices of the children that belong to this cluster")
+
+class ClusteringResponse(BaseModel):
+    clusters: List[ClusterAssignment] = Field(
+        description="The grouped clusters. Each child index must appear in exactly one cluster."
+    )

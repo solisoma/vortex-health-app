@@ -58,6 +58,10 @@ class StatefulPDFParser:
                 
         print("Document fully parsed. Rolling up summaries...")
         self.tree_builder.summarize_tree_recursive(master_document_branch)
+
+        print("Clustering tree (max 5 children per node)...")
+        self.tree_builder.cluster_tree_recursive(master_document_branch, N=5)
+
         return master_document_branch
 
     def _get_last_leaf_node(self, node: Branch) -> Branch:
