@@ -4,7 +4,7 @@ from .ingestion_models import Branch, SplitSectionList, ClusteringResponse
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
-from utils import get_json_schema_for_model
+from core.utils import get_json_schema_for_model
 from dotenv import load_dotenv
 
 load_dotenv(override=True)

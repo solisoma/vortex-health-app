@@ -1,7 +1,11 @@
+import sys
+import os
+import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-import uvicorn
-from pipeline.document_processor import StatefulPDFParser
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pipeline.ingestor import Ingestor
 from pipeline.ingestion_models import Branch
 
 app = FastAPI(title="Health Assistant RAG Pipeline", version="1.0")
@@ -18,18 +22,17 @@ def read_root():
 def ingest_document(request: IngestRequest):
     """
     Entry point for hospitals to plug in their proprietary data.
-    Takes a PDF file path, parses it using the RAPTOR Stateful Parser,
+    Takes a file path, parses it using the RAPTOR Stateful Parser,
     and returns the Semantic Tree (Branch structure).
     """
     try:
         print(f"Starting ingestion for document: {request.document_id}")
         
-        parser = StatefulPDFParser(
+        # Ingestor handles routing to PDF or Media automatically
+        document_tree = Ingestor.process_file(
             document_id=request.document_id, 
             file_path=request.file_path
         )
-        
-        document_tree = parser.process_pdf_statefully()
         
         return document_tree
         
@@ -37,4 +40,4 @@ def ingest_document(request: IngestRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
-    uvicorn.run("index:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("api.main:app", host="0.0.0.0", port=8000, reload=True)

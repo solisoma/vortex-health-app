@@ -1,12 +1,15 @@
 import sys
+import os
 import json
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from retrieval.retriever import DocumentRetriever
 
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python run_query.py \"<your question>\"")
-        print("Example: python run_query.py \"What was the patient's blood pressure?\"")
+        print("Usage: python scripts/run_query.py \"<your question>\" <document_id>")
+        print("Example: python scripts/run_query.py \"What was the patient's blood pressure?\" patient_record")
         sys.exit(1)
 
     user_query = sys.argv[1]

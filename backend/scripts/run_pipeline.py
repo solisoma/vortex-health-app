@@ -1,5 +1,7 @@
 import sys
 import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from pipeline.ingestor import Ingestor
 from pipeline.ingestion_models import Branch
 
@@ -16,7 +18,7 @@ def print_tree(node: Branch, level: int = 0):
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python run_pipeline.py <path_to_file>")
+        print("Usage: python scripts/run_pipeline.py <path_to_file>")
         sys.exit(1)
         
     file_path = sys.argv[1]
@@ -41,11 +43,12 @@ def main():
             "content": node.content,
             "page_number": node.page_number,
             "document_id": node.document_id,
+            "metadata": node.metadata,
             "children": [branch_to_dict(c) for c in node.children] if node.children else []
         }
         
     import json
-    from pipeline.utils.storage_manager import StorageManager
+    from pipeline.utils.storage.storage_manager import StorageManager
     
     final_tree_dict = branch_to_dict(root_branch)
     

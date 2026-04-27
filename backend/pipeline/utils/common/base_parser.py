@@ -1,8 +1,8 @@
 from typing import List, Optional
 from pipeline.ingestion_models import Branch
 from pipeline.tree_builder import TreeBuilder
-from pipeline.utils.helper_fns import serialize_branch
-from pipeline.utils.storage_manager import StorageManager
+from pipeline.utils.core.helper_fns import serialize_branch
+from pipeline.utils.storage.storage_manager import StorageManager
 
 class BaseStatefulParser:
     """Base class for parsers that maintain state and checkpoints during processing."""

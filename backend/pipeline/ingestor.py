@@ -1,6 +1,6 @@
 from typing import Union
-from .utils.pdf_parser import StatefulPDFParser
-from .utils.media_parser import StatefulMediaParser
+from pipeline.utils.parsers.pdf_parser import StatefulPDFParser
+from pipeline.utils.parsers.media_parser import StatefulMediaParser
 from .ingestion_models import Branch
 
 class Ingestor:

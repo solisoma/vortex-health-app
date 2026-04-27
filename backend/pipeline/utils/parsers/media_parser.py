@@ -3,11 +3,11 @@ import math
 import base64
 import tempfile
 from pydub import AudioSegment
-from pipeline.utils.common.base_parser import BaseStatefulParser
 from typing import List
+from pipeline.utils.common.base_parser import BaseStatefulParser
 from pipeline.ingestion_models import Branch
-from .helper_fns import deserialize_branch
-from .text_splitter import RecursiveCharacterTextSplitter
+from pipeline.utils.core.helper_fns import deserialize_branch
+from pipeline.utils.core.text_splitter import RecursiveCharacterTextSplitter
 
 class StatefulMediaParser(BaseStatefulParser):
     """Parses video and audio files using Gemma 4 transcription and stateful parsing."""

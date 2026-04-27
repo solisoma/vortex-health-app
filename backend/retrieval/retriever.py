@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import List, Optional
 from dotenv import load_dotenv
 from openai import OpenAI
-from query_models import ResearchResponse
-from utils import get_json_schema_for_model
+from core.query_models import ResearchResponse
+from core.utils import get_json_schema_for_model
 from .retrieval_models import RouterResponse
 
 load_dotenv(override=True)
@@ -40,7 +40,7 @@ class DocumentRetriever:
     """
 
     def __init__(self, document_id: str = "default_doc", tree_path: Optional[str] = "output.json"):
-        from pipeline.utils.storage_manager import StorageManager
+        from pipeline.utils.storage.storage_manager import StorageManager
         
         # Try loading from database first
         self.tree = StorageManager.load_document_tree(document_id)
