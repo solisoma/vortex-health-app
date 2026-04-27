@@ -8,4 +8,11 @@ dependencies = [
     "pydub>=0.25.1",
     "pypdf>=6.10.2",
     "python-dotenv>=1.2.2",
+    "sqlalchemy>=2.0.0",
+    "psycopg2-binary>=2.9.0",
+]
+
+[tool.uv]
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]

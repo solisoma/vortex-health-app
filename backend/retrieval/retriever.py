@@ -39,9 +39,21 @@ class DocumentRetriever:
     No vectors needed — the LLM decides which branches are relevant at each level.
     """
 
-    def __init__(self, tree_path: str = "output.json"):
-        with open(tree_path, "r", encoding="utf-8") as f:
-            self.tree = json.load(f)
+    def __init__(self, document_id: str = "default_doc", tree_path: Optional[str] = "output.json"):
+        from pipeline.utils.storage_manager import StorageManager
+        
+        # Try loading from database first
+        self.tree = StorageManager.load_document_tree(document_id)
+        
+        # Fallback to local JSON if DB is empty
+        if not self.tree and tree_path and os.path.exists(tree_path):
+            print(f"Tree for '{document_id}' not found in DB. Falling back to {tree_path}...")
+            with open(tree_path, "r", encoding="utf-8") as f:
+                self.tree = json.load(f)
+        
+        if not self.tree:
+            raise ValueError(f"No document tree found for '{document_id}' in database or local file.")
+
         use_ollama = os.getenv("OLLAMA_ENABLED", "false").lower() == "true"
         self.model = os.getenv("RETRIEVAL_MODEL")
         if use_ollama:

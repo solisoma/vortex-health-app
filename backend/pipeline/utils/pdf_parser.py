@@ -1,7 +1,7 @@
 import math
 from typing import List
-from .common.base_parser import BaseStatefulParser
-from ..ingestion_models import Branch
+from pipeline.utils.common.base_parser import BaseStatefulParser
+from pipeline.ingestion_models import Branch
 from .helper_fns import deserialize_branch
 
 class StatefulPDFParser(BaseStatefulParser):

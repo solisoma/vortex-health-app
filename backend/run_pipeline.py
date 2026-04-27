@@ -45,8 +45,16 @@ def main():
         }
         
     import json
+    from pipeline.utils.storage_manager import StorageManager
+    
+    final_tree_dict = branch_to_dict(root_branch)
+    
+    # Save to Database
+    StorageManager.save_document_tree(document_id, final_tree_dict, file_name=os.path.basename(file_path))
+    
+    # Save to JSON File
     with open("output.json", "w", encoding="utf-8") as f:
-        json.dump(branch_to_dict(root_branch), f, indent=2)
+        json.dump(final_tree_dict, f, indent=2)
 
 if __name__ == "__main__":
     main()

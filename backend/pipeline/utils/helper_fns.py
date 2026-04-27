@@ -1,4 +1,4 @@
-from ..ingestion_models import Branch
+from pipeline.ingestion_models import Branch
 
 def serialize_branch(node: Branch) -> dict:
     """Serialize a Branch to JSON-safe dict, excluding circular parent refs."""

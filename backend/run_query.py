@@ -11,10 +11,11 @@ def main():
 
     user_query = sys.argv[1]
 
-    # Default tree path; can be overridden with a second argument
-    tree_path = sys.argv[2] if len(sys.argv) > 2 else "output.json"
+    # Get document_id from args or default
+    document_id = sys.argv[2] if len(sys.argv) > 2 else "default_doc"
+    tree_path = sys.argv[3] if len(sys.argv) > 3 else "output.json"
 
-    retriever = DocumentRetriever(tree_path=tree_path)
+    retriever = DocumentRetriever(document_id=document_id, tree_path=tree_path)
     result = retriever.query(user_query)
 
     print("\n" + "=" * 50)

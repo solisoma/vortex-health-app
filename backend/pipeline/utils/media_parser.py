@@ -3,9 +3,9 @@ import math
 import base64
 import tempfile
 from pydub import AudioSegment
-from .common.base_parser import BaseStatefulParser
+from pipeline.utils.common.base_parser import BaseStatefulParser
 from typing import List
-from ..ingestion_models import Branch
+from pipeline.ingestion_models import Branch
 from .helper_fns import deserialize_branch
 from .text_splitter import RecursiveCharacterTextSplitter
 
