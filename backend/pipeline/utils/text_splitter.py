@@ -42,6 +42,8 @@ class RecursiveCharacterTextSplitter:
 
         for s in splits:
             if len(s) <= self.chunk_size:
+                if not s.strip():
+                    continue
                 good_splits.append(s)
             else:
                 if good_splits:
@@ -94,17 +96,3 @@ class RecursiveCharacterTextSplitter:
             chunks.append(separator.join(current_chunk))
 
         return chunks
-
-c = RecursiveCharacterTextSplitter()
-s = c.split_text("""
-You are completely right, my apologies! Gemma 4 (specifically the edge variants E2B and E4B released recently) does feature native audio processing for tasks like speech recognition and transcription!
-
-Since it's a multimodal LLM rather than a traditional transcription API (like Whisper), implementing it changes how we handle the audio. We have two ways to integrate Gemma 4 for transcription:
-
-Local Inference (Heavy): We can install torch and transformers and run google/gemma-4-E2B-it directly on your local GPU. Note: This requires a decent GPU and will download several gigabytes of model weights.
-API Inference (OpenRouter/vLLM): If your API provider (like OpenRouter) supports Gemma 4's multimodal audio input, we can send the audio clips as base64-encoded strings directly in the chat messages, rather than using the dedicated client.audio.transcriptions.create endpoint.
-Currently, the code uses the standard Whisper API endpoint. Would you like me to rewrite the audio extraction step to run Gemma 4 locally using transformers, or would you prefer to attempt sending it over the API?
-""")
-print(s)
-for i in s:
-    print(len(i))

@@ -26,7 +26,7 @@ class ChartConfiguration(BaseModel):
 
 class ResearchResponse(BaseModel):
     narrative_summary: Optional[str] = Field(
-        description="A conversational summary of the findings, explaining trends or answering the direct question."
+        description="A conversational summary of the findings. For media sources, MUST include timestamps (e.g. [01:23]) to cite exactly when events occur."
     )
     # data_table: Optional[List[DynamicDataRow]] = Field(
     #     description="Use for detailed patient-level data extraction. Contains dynamic columns."

@@ -8,6 +8,7 @@ def serialize_branch(node: Branch) -> dict:
         "content": node.content,
         "page_number": node.page_number,
         "document_id": node.document_id,
+        "metadata": node.metadata,
         "children": [serialize_branch(c) for c in (node.children or [])],
     }
 
@@ -20,8 +21,10 @@ def deserialize_branch(data: dict) -> Branch:
         content=data.get("content"),
         page_number=data.get("page_number"),
         document_id=data.get("document_id"),
+        metadata=data.get("metadata", {}),
         children=children,
     )
+
     for child in children:
         child.parent = node
     return node

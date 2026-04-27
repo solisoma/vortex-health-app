@@ -78,7 +78,7 @@ class TreeBuilder:
             print(f"Error calling OpenRouter for split: {e}")
             return []
 
-    def build_branch_recursive(self, text: str, current_page: int, previous_context: Optional[str] = None) -> List[Branch]:
+    def build_branch_recursive(self, text: str, current_page: int, previous_context: Optional[str] = None, metadata: Optional[dict] = None) -> List[Branch]:
         """
         Recursively splits text into semantic branches.
         Returns a LIST of branches — avoiding a dummy wrapper layer.
@@ -97,14 +97,16 @@ class TreeBuilder:
                 content=content,
                 children=[],
                 page_number=current_page,
-                document_id=self.document_id
+                document_id=self.document_id,
+                metadata=metadata or {}
             )]
 
         top_level_branches = []
         for section in sub_sections:
             sub_branches = self.build_branch_recursive(
                 text=section["content"],
-                current_page=current_page
+                current_page=current_page,
+                metadata=metadata
             )
 
             if len(sub_branches) == 1:
@@ -117,7 +119,8 @@ class TreeBuilder:
                     content=None,
                     children=sub_branches,
                     page_number=current_page,
-                    document_id=self.document_id
+                    document_id=self.document_id,
+                    metadata=metadata or {}
                 )
                 for child in sub_branches:
                     child.parent = parent

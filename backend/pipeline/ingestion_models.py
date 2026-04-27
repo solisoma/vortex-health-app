@@ -9,6 +9,7 @@ class Branch(BaseModel):
     children: Optional[List["Branch"]] = Field(default_factory=list, description="Subsections nested under this branch")
     page_number: Optional[int] = Field(default=None, description="The physical page number where this branch starts")
     document_id: Optional[str] = Field(default=None, description="Unique ID for the file")
+    metadata: Optional[dict] = Field(default_factory=dict, description="Additional metadata (e.g. timestamps for media)")
     
 Branch.model_rebuild()
 

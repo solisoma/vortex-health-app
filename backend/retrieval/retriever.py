@@ -20,13 +20,17 @@ class ContextChunk:
     page_number: Optional[int]
     document_id: Optional[str]
     source: str  # "summary" or "content"
+    metadata: Optional[dict] = None
 
     def format(self) -> str:
+        timestamp = self.metadata.get("timestamp") if self.metadata else None
+        ts_str = f" | Timestamp: {timestamp}" if timestamp else ""
         return (
             f"[{self.source.upper()}] {self.header} "
-            f"(Page {self.page_number}, Doc: {self.document_id})\n"
+            f"(Page {self.page_number}, Doc: {self.document_id}{ts_str})\n"
             f"{self.content}"
         )
+
 
 
 class DocumentRetriever:
@@ -71,7 +75,8 @@ class DocumentRetriever:
             global_offset, batch = args
 
             children_text = "\n".join([
-                f"[{i}] Header: {c.get('header', 'Untitled')}\n"
+                f"[{i}] Header: {c.get('header', 'Untitled')} "
+                f"(Timestamp: {c.get('metadata', {}).get('timestamp') or 'N/A'})\n"
                 f"    Summary: {c.get('summary') or 'No summary available.'}"
                 for i, c in enumerate(batch)
             ])
@@ -144,7 +149,8 @@ class DocumentRetriever:
                     header=node.get("header", ""),
                     page_number=node.get("page_number"),
                     document_id=node.get("document_id"),
-                    source="content"
+                    source="content",
+                    metadata=node.get("metadata", {})
                 ))
             return
 
@@ -179,7 +185,8 @@ class DocumentRetriever:
                         header=child.get("header", ""),
                         page_number=child.get("page_number"),
                         document_id=child.get("document_id"),
-                        source="summary"
+                        source="summary",
+                        metadata=child.get("metadata", {})
                     ))
             elif decision.action == "DRILL":
                 drill_children.append(child)
@@ -210,8 +217,8 @@ class DocumentRetriever:
         system_prompt = (
             "You are a medical research assistant. "
             "Answer the user's query using ONLY the provided context. "
-            # "Be precise. Include page-level citations for every claim you make."
-            "Be precise"
+            "For information retrieved from video or audio files, you MUST include the [Start - End] timestamp "
+            "provided in the context header to justify your claims."
         )
         user_prompt = f"Query: {query}\n\nContext:\n{context_text}"
 
