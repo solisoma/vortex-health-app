@@ -1,5 +1,6 @@
 import sys
-from pipeline.document_processor import StatefulPDFParser
+import os
+from pipeline.ingestor import Ingestor
 from pipeline.ingestion_models import Branch
 
 def print_tree(node: Branch, level: int = 0):
@@ -15,17 +16,17 @@ def print_tree(node: Branch, level: int = 0):
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python run_pipeline.py <path_to_pdf>")
+        print("Usage: python run_pipeline.py <path_to_file>")
         sys.exit(1)
         
-    pdf_path = sys.argv[1]
-    print(f"Starting pipeline on: {pdf_path}")
+    file_path = sys.argv[1]
+    print(f"Starting pipeline on: {file_path}")
     
-    # Initialize the parser
-    parser = StatefulPDFParser(document_id="test_doc_01", file_path=pdf_path)
+    # Use the filename as the document_id
+    document_id = os.path.basename(file_path).split('.')[0]
     
-    # Run the entire top-down chunking and bottom-up summarization
-    root_branch = parser.process_pdf_statefully()
+    # The Ingestor now handles all routing logic based on file extension
+    root_branch = Ingestor.process_file(document_id, file_path)
     
     # Write the final structured tree to a file
     print("\n" + "="*50)
