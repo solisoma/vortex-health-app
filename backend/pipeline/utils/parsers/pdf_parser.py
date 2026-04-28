@@ -1,5 +1,5 @@
 import math
-from typing import List
+from typing import List, Optional
 from pipeline.utils.common.base_parser import BaseStatefulParser
 from pipeline.ingestion_models import Branch
 from pipeline.utils.core.helper_fns import deserialize_branch
@@ -25,7 +25,7 @@ class StatefulPDFParser(BaseStatefulParser):
             print(f"Error reading PDF {self.file_path}: {e}")
         return pages
 
-    def process_pdf_statefully(self) -> Branch:
+    def process_pdf_statefully(self, n_value: Optional[int] = None) -> Branch:
         """Main loop for stateful PDF parsing."""
         pages = self._extract_pages_from_pdf()
 
@@ -73,8 +73,13 @@ class StatefulPDFParser(BaseStatefulParser):
         print("Document fully parsed. Rolling up summaries...")
         self.tree_builder.summarize_tree_recursive(master_document_branch)
 
-        N = max(3, min(8, math.ceil(len(pages) / 10)))
-        print(f"Clustering tree (N={N} — auto-tuned for {len(pages)}-page document)...")
+        if n_value is not None:
+            N = n_value
+            print(f"Clustering tree (N={N} — provided via parameter)...")
+        else:
+            N = max(3, min(8, math.ceil(len(pages) / 10)))
+            print(f"Clustering tree (N={N} — auto-tuned for {len(pages)}-page document)...")
+        
         self.tree_builder.cluster_tree_recursive(master_document_branch, N=N)
 
         self._clear_checkpoint()

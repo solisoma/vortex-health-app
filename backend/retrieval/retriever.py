@@ -2,7 +2,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Union
 from dotenv import load_dotenv
 from openai import OpenAI
 from core.query_models import ResearchResponse
@@ -39,20 +39,59 @@ class DocumentRetriever:
     No vectors needed — the LLM decides which branches are relevant at each level.
     """
 
-    def __init__(self, document_id: str = "default_doc", tree_path: Optional[str] = "output.json"):
+    def __init__(self, document_id: Union[str, List[str]] = "default_doc", tree_path: Optional[str] = "output.json"):
         from pipeline.utils.storage.storage_manager import StorageManager
         
-        # Try loading from database first
-        self.tree = StorageManager.load_document_tree(document_id)
-        
-        # Fallback to local JSON if DB is empty
-        if not self.tree and tree_path and os.path.exists(tree_path):
-            print(f"Tree for '{document_id}' not found in DB. Falling back to {tree_path}...")
-            with open(tree_path, "r", encoding="utf-8") as f:
-                self.tree = json.load(f)
-        
-        if not self.tree:
-            raise ValueError(f"No document tree found for '{document_id}' in database or local file.")
+        if isinstance(document_id, list) and len(document_id) > 1:
+            from pipeline.tree_builder import TreeBuilder
+            from pipeline.utils.core.helper_fns import deserialize_branch, serialize_branch
+            from pipeline.ingestion_models import Branch
+            
+            trees_and_n = []
+            for doc_id in document_id:
+                res = StorageManager.load_document_tree_with_n(doc_id)
+                if res:
+                    trees_and_n.append(res)
+            
+            if not trees_and_n:
+                raise ValueError("None of the provided document trees were found in the database.")
+            
+            print(f"Merging {len(trees_and_n)} trees...")
+            # Find max N among the retrieved trees
+            max_n = max([n for _, n in trees_and_n])
+            
+            # Create a merged root
+            children = [deserialize_branch(tree_data) for tree_data, _ in trees_and_n]
+            merged_root = Branch(
+                header="Merged Document Repository",
+                summary="Merged research documents.",
+                content=None,
+                children=children,
+                page_number=None,
+                document_id="merged_documents"
+            )
+            for child in children:
+                child.parent = merged_root
+                
+            tree_builder = TreeBuilder(document_id="merged_documents")
+            tree_builder.cluster_tree_recursive(merged_root, N=max_n)
+            
+            self.tree = serialize_branch(merged_root)
+        else:
+            # Handle single document
+            doc_id = document_id[0] if isinstance(document_id, list) else document_id
+            
+            # Try loading from database first
+            self.tree = StorageManager.load_document_tree(doc_id)
+            
+            # Fallback to local JSON if DB is empty
+            if not self.tree and tree_path and os.path.exists(tree_path):
+                print(f"Tree for '{doc_id}' not found in DB. Falling back to {tree_path}...")
+                with open(tree_path, "r", encoding="utf-8") as f:
+                    self.tree = json.load(f)
+            
+            if not self.tree:
+                raise ValueError(f"No document tree found for '{doc_id}' in database or local file.")
 
         use_ollama = os.getenv("OLLAMA_ENABLED", "false").lower() == "true"
         self.model = os.getenv("RETRIEVAL_MODEL")

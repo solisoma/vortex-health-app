@@ -59,20 +59,22 @@ class StorageManager:
             db.close()
 
     @staticmethod
-    def save_document_tree(document_id: str, tree_data: dict, file_name: Optional[str] = None):
+    def save_document_tree(document_id: str, tree_data: dict, file_name: Optional[str] = None, n_value: int = 5):
         """Persist the final structured tree to the database."""
         db = SessionLocal()
         try:
             tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
             if tree:
                 tree.tree_data = tree_data
+                tree.n_value = n_value
                 if file_name:
                     tree.file_name = file_name
             else:
                 tree = DocumentTree(
                     document_id=document_id,
                     file_name=file_name,
-                    tree_data=tree_data
+                    tree_data=tree_data,
+                    n_value=n_value
                 )
                 db.add(tree)
             db.commit()
@@ -87,5 +89,15 @@ class StorageManager:
         try:
             tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
             return tree.tree_data if tree else None
+        finally:
+            db.close()
+
+    @staticmethod
+    def load_document_tree_with_n(document_id: str) -> Optional[tuple[dict, int]]:
+        """Retrieve the final structured tree and its N value from the database."""
+        db = SessionLocal()
+        try:
+            tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+            return (tree.tree_data, getattr(tree, 'n_value', 5)) if tree else None
         finally:
             db.close()

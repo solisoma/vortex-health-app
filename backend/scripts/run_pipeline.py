@@ -53,7 +53,7 @@ def main():
     final_tree_dict = branch_to_dict(root_branch)
     
     # Save to Database
-    StorageManager.save_document_tree(document_id, final_tree_dict, file_name=os.path.basename(file_path))
+    StorageManager.save_document_tree(document_id, final_tree_dict, file_name=os.path.basename(file_path), n_value=5)
     
     # Save to JSON File
     with open("output.json", "w", encoding="utf-8") as f:

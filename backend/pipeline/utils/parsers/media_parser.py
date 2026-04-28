@@ -3,7 +3,7 @@ import math
 import base64
 import tempfile
 from pydub import AudioSegment
-from typing import List
+from typing import List, Optional
 from pipeline.utils.common.base_parser import BaseStatefulParser
 from pipeline.ingestion_models import Branch
 from pipeline.utils.core.helper_fns import deserialize_branch
@@ -86,8 +86,8 @@ class StatefulMediaParser(BaseStatefulParser):
 
         return segments
 
-    def process_media_statefully(self) -> Branch:
-        """Main loop for stateful Media parsing."""
+    def process_media_statefully(self, n_value: Optional[int] = None) -> Branch:
+        """Main loop for stateful media parsing."""
         import json
         transcript_path = f"{self.document_id}_transcript.json"
         
@@ -192,8 +192,13 @@ class StatefulMediaParser(BaseStatefulParser):
         print("Media fully parsed. Rolling up summaries...")
         self.tree_builder.summarize_tree_recursive(master_document_branch)
 
-        N = max(3, min(8, math.ceil(len(pages_data) / 10)))
-        print(f"Clustering tree (N={N} — auto-tuned for {len(pages_data)}-page document)...")
+        if n_value is not None:
+            N = n_value
+            print(f"Clustering tree (N={N} — provided via parameter)...")
+        else:
+            N = max(3, min(8, math.ceil(len(pages_data) / 10)))
+            print(f"Clustering tree (N={N} — auto-tuned for {len(pages_data)}-page document)...")
+        
         self.tree_builder.cluster_tree_recursive(master_document_branch, N=N)
 
         self._clear_checkpoint()
