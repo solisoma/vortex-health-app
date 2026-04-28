@@ -1,33 +1,19 @@
 import math
-from typing import List, Optional
+from typing import List, Optional, Callable
 from pipeline.utils.common.base_parser import BaseStatefulParser
 from pipeline.ingestion_models import Branch
 from pipeline.utils.core.helper_fns import deserialize_branch
 
-class StatefulPDFParser(BaseStatefulParser):
-    """Parses a PDF page-by-page with stateful checkpointing."""
+class StatefulDocumentParser(BaseStatefulParser):
+    """Parses a document logically chunk-by-chunk with stateful checkpointing."""
     
     def __init__(self, document_id: str, file_path: str):
         super().__init__(document_id, file_path)
 
-    def _extract_pages_from_pdf(self) -> List[str]:
-        """Extract text page-by-page using pypdf."""
-        import pypdf
-        pages = []
-        try:
-            with open(self.file_path, 'rb') as file:
-                reader = pypdf.PdfReader(file)
-                for page in reader.pages:
-                    text = page.extract_text()
-                    if text:
-                        pages.append(text)
-        except Exception as e:
-            print(f"Error reading PDF {self.file_path}: {e}")
-        return pages
-
-    def process_pdf_statefully(self, n_value: Optional[int] = None) -> Branch:
-        """Main loop for stateful PDF parsing."""
-        pages = self._extract_pages_from_pdf()
+    def process_document_statefully(self, extractor_func: Callable[[str], List[str]], n_value: Optional[int] = None) -> Branch:
+        """Main loop for stateful document parsing."""
+        # Use the provided extraction strategy to get chunks/pages
+        pages = extractor_func(self.file_path)
 
         master_document_branch = Branch(
             header=f"Document: {self.document_id}",
@@ -44,7 +30,7 @@ class StatefulPDFParser(BaseStatefulParser):
             current_active_header = checkpoint["last_header"]
             restored = [deserialize_branch(b) for b in checkpoint["branches"]]
             master_document_branch.children.extend(restored)
-            print(f"Resuming from checkpoint at page {resume_from + 1} ({resume_from} pages parsed).")
+            print(f"Resuming from checkpoint at segment {resume_from + 1} ({resume_from} segments parsed).")
         else:
             resume_from = 0
             current_active_header = "Introduction"
@@ -53,7 +39,7 @@ class StatefulPDFParser(BaseStatefulParser):
             if page_num <= resume_from:
                 continue
 
-            print(f"Processing Page {page_num}/{len(pages)}...")
+            print(f"Processing Segment {page_num}/{len(pages)}...")
             page_branches = self.tree_builder.build_branch_recursive(
                 text=page_text,
                 current_page=page_num,
@@ -78,7 +64,7 @@ class StatefulPDFParser(BaseStatefulParser):
             print(f"Clustering tree (N={N} — provided via parameter)...")
         else:
             N = max(3, min(8, math.ceil(len(pages) / 10)))
-            print(f"Clustering tree (N={N} — auto-tuned for {len(pages)}-page document)...")
+            print(f"Clustering tree (N={N} — auto-tuned for {len(pages)}-segment document)...")
         
         self.tree_builder.cluster_tree_recursive(master_document_branch, N=N)
 
