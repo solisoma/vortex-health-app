@@ -3,6 +3,12 @@
 query_result.json
 *.pdf
 
+# Database & Checkpoints
+*.db
+*.sqlite
+*.sqlite3
+checkpoints/
+
 # Environments (Crucial to ignore!)
 .env
 .venv
