@@ -1,4 +1,5 @@
 from typing import List
+from concurrent.futures import ThreadPoolExecutor
 from pipeline.utils.core.vision_helper import VisionHelper
 
 def extract_pdf_pages(file_path: str) -> List[str]:
@@ -12,14 +13,22 @@ def extract_pdf_pages(file_path: str) -> List[str]:
                 text = page.extract_text() or ""
                 
                 # Check for images on this page
-                image_contents = []
-                for image_file_object in page.images:
-                    print(f"  [PDF Extractor] Processing image '{image_file_object.name}' on page {page_num}...")
-                    img_text = VisionHelper.extract_image_content(image_file_object.data)
-                    if img_text:
-                        image_contents.append(f"--- Diagram/Image Detail from this page ---\n{img_text}\n-------------------------------------------")
-                if image_contents:
-                    text += "\n\n" + "\n\n".join(image_contents)
+                if page.images:
+                    print(f"  [PDF Extractor] Found {len(page.images)} images on page {page_num}. Processing in parallel...")
+                    
+                    def process_img(img_obj):
+                        print(f"    - Analyzing image '{img_obj.name}'...")
+                        img_text = VisionHelper.extract_image_content(img_obj.data)
+                        if img_text:
+                            return f"--- Diagram/Image Detail from this page ---\n{img_text}\n-------------------------------------------"
+                        return None
+
+                    with ThreadPoolExecutor(max_workers=min(len(page.images), 10)) as executor:
+                        results = list(executor.map(process_img, page.images))
+                    
+                    image_contents = [r for r in results if r]
+                    if image_contents:
+                        text += "\n\n" + "\n\n".join(image_contents)
                     
                 if text.strip():
                     pages.append(text.strip())
@@ -37,7 +46,9 @@ def extract_docx_pages(file_path: str) -> List[str]:
         paragraphs_text = []
         for paragraph in doc.paragraphs:
             p_text = paragraph.text.strip()
-            img_texts = []
+            
+            # Identify images in this paragraph's runs
+            img_blobs = []
             for run in paragraph.runs:
                 if 'pic:pic' in run.element.xml:
                     try:
@@ -46,15 +57,23 @@ def extract_docx_pages(file_path: str) -> List[str]:
                             embed_id = blip.attrib.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed')
                             if embed_id:
                                 part = paragraph.part.related_parts[embed_id]
-                                img_bytes = part.blob
-                                print(f"  [DOCX Extractor] Processing inline image...")
-                                img_text = VisionHelper.extract_image_content(img_bytes)
-                                if img_text:
-                                    img_texts.append(f"--- Diagram/Image Detail ---\n{img_text}\n----------------------------")
+                                img_blobs.append(part.blob)
                     except Exception as img_e:
-                        print(f"  [DOCX Extractor] Error processing inline image: {img_e}")
-            if img_texts:
-                p_text += "\n\n" + "\n\n".join(img_texts)
+                        print(f"  [DOCX Extractor] Error identifying inline image: {img_e}")
+
+            # Process images for this paragraph in parallel
+            if img_blobs:
+                print(f"  [DOCX Extractor] Found {len(img_blobs)} inline images. Processing in parallel...")
+                with ThreadPoolExecutor(max_workers=min(len(img_blobs), 5)) as executor:
+                    # Map vision helper to blobs
+                    results = list(executor.map(VisionHelper.extract_image_content, img_blobs))
+                
+                img_texts = [
+                    f"--- Diagram/Image Detail ---\n{res}\n----------------------------"
+                    for res in results if res
+                ]
+                if img_texts:
+                    p_text += "\n\n" + "\n\n".join(img_texts)
             if p_text.strip():
                 paragraphs_text.append(p_text.strip())
         chunk_size = 15

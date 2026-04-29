@@ -101,20 +101,33 @@ class TreeBuilder:
                 metadata=metadata or {}
             )]
 
-        top_level_branches = []
-        for section in sub_sections:
+        def process_section(section):
+            """Helper to process a single sub-section in parallel."""
             sub_branches = self.build_branch_recursive(
                 text=section["content"],
                 current_page=current_page,
                 metadata=metadata
             )
+            return {"header": section["header"], "branches": sub_branches}
+
+        # Process sub-sections concurrently
+        top_level_branches = []
+        max_workers = min(len(sub_sections), 10)
+        
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # executor.map preserves the order of sub_sections
+            results = list(executor.map(process_section, sub_sections))
+
+        for res in results:
+            section_header = res["header"]
+            sub_branches = res["branches"]
 
             if len(sub_branches) == 1:
-                sub_branches[0].header = section["header"]
+                sub_branches[0].header = section_header
                 top_level_branches.append(sub_branches[0])
             else:
                 parent = Branch(
-                    header=section["header"],
+                    header=section_header,
                     summary="",
                     content=None,
                     children=sub_branches,
