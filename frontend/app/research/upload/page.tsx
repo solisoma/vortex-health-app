@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import type { UploadedFile, AnalysisGoal } from "./types";
 import { uploadFile } from "./api";
 
@@ -11,6 +12,7 @@ import CustomQueryInput from "../../components/upload/CustomQueryInput";
 import UploadSummary from "../../components/upload/UploadSummary";
 
 export default function UploadAnalyzePage() {
+  const router = useRouter();
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [selectedGoal, setSelectedGoal] = useState<AnalysisGoal | null>(null);
   const [customQuery, setCustomQuery] = useState("");
@@ -80,14 +82,13 @@ export default function UploadAnalyzePage() {
       },
     };
 
-    // Log the request payload for debugging
     console.log("🚀 RunAnalysisRequest:", JSON.stringify(request, null, 2));
 
     // Simulate analysis time
     await new Promise((r) => setTimeout(r, 3000));
 
     setIsAnalyzing(false);
-    // TODO: Navigate to results page or show inline results
+    router.push("/research/studies");
   }, [selectedGoal, files, customQuery]);
 
   const readyCount = files.filter((f) => f.status === "ready").length;
