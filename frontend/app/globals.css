@@ -61,6 +61,17 @@
   --color-text-icon: #4B5563;     /* icon color */
   --color-text-label: #6B7280;    /* section label gray */
 
+  /* ── Upload & Analyze page ─────────────────────────── */
+  --color-drop-zone-border: #CBD5E1;
+  --color-drop-zone-hover: #1768AC;
+  --color-file-pdf: #EF4444;
+  --color-file-docx: #3B82F6;
+  --color-file-txt: #6B7280;
+  --color-file-csv: #10B981;
+  --color-goal-selected-bg: #EFF6FF;
+  --color-goal-selected-border: #1768AC;
+  --color-summary-bg: #F8FAFC;
+
   /* ── Dark mode surfaces ─────────────────────────────── */
   --color-stroke-dark: #2d3135;
   --color-dark-bg: #0f1115;
