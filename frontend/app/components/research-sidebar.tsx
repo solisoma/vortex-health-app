@@ -15,8 +15,10 @@ import { useState } from "react";
 const navItems = [
   { name: "Dashboard", href: "/research", icon: Home },
   { name: "Upload & Analyze", href: "/research/upload", icon: UploadIcon },
-  { name: "Studies", href: "/research/studies", icon: BookAudioIcon },
+  { name: "AI Research Findings", href: "/research/studies", icon: NotebookPen },
   { name: "Citations", href: "/research/citations", icon: NotebookPen },
+
+
   { name: "Cohort Builder", href: "/research/cohort", icon: NotepadTextDashed },
 ];
 
