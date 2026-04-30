@@ -1,20 +1,34 @@
 "use client";
 
 import { useState, useEffect } from "react";
-
+import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { Sidebar } from "../components/research-sidebar";
 import { Header } from "../components/research-header";
+
+const PAGE_TITLES: Record<string, { title: string; subtitle?: string }> = {
+  "/research": { title: "Research Dashboard" },
+  "/research/upload": { title: "Upload & Analyze", subtitle: "Upload clinical documents and run AI-powered analysis" },
+  "/research/studies": { title: "Studies" },
+  "/research/cohort": { title: "Cohort Builder" },
+  "/research/citations": { title: "Citations" },
+};
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [activePath, setActivePath] = useState<string | undefined>("/research");
+  const [activePath, setActivePath] = useState<string | undefined>(pathname);
+
+  // Sync activePath with the current route
+  useEffect(() => {
+    setActivePath(pathname);
+  }, [pathname]);
 
   // Detect mobile screen
   useEffect(() => {
@@ -34,14 +48,17 @@ export default function DashboardLayout({
     }
   };
 
+  const pageInfo = PAGE_TITLES[pathname] ?? { title: "Research Dashboard" };
+
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen bg-page-bg">
       {/* Desktop Sidebar */}
       <div className="hidden md:block">
         <Sidebar
           collapsed={collapsed}
           onTabSwitch={(path) => setActivePath(path)}
           activePath={activePath}
+          onCollapse={() => setCollapsed(!collapsed)}
         />
       </div>
 
@@ -50,7 +67,7 @@ export default function DashboardLayout({
         {/* Sidebar Container with Slide Animation */}
         <div
           className={clsx(
-            "fixed top-0 left-0 h-full w-64 bg-white border-4 border-red-500 shadow-lg transition-transform duration-300 ease-in-out pointer-events-auto",
+            "fixed top-0 left-0 h-full w-64 shadow-2xl transition-transform duration-300 ease-in-out pointer-events-auto",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
@@ -64,7 +81,7 @@ export default function DashboardLayout({
         {/* Backdrop */}
         <div
           className={clsx(
-            "absolute inset-0 bg-black/30 transition-opacity duration-300 pointer-events-auto",
+            "absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-300 pointer-events-auto",
             mobileOpen ? "opacity-100" : "opacity-0 pointer-events-none",
           )}
           onClick={() => setMobileOpen(false)}
@@ -72,9 +89,13 @@ export default function DashboardLayout({
       </div>
 
       {/* Main content area */}
-      <div className="flex flex-col flex-1">
-        <Header onToggleSidebar={handleToggle} />
-        <main className="flex-1 p-6 bg-page-bg">{children}</main>
+      <div className="flex flex-col flex-1 min-w-0">
+        <Header
+          onToggleSidebar={handleToggle}
+          title={pageInfo.title}
+          subtitle={pageInfo.subtitle}
+        />
+        <main className="flex-1 p-6">{children}</main>
       </div>
     </div>
   );
