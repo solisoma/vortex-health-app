@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Union
 from dotenv import load_dotenv
 from openai import OpenAI
-from core.query_models import ResearchResponse
+from core.query_models import ResearchResponse, DynamicDataRow, ChartConfiguration, PageCitation
 from core.utils import get_json_schema_for_model
 from .retrieval_models import RouterResponse
 
@@ -291,7 +291,34 @@ class DocumentRetriever:
         except (json.JSONDecodeError, Exception) as e:
             print(f"  [Warning] Full JSON parse failed ({e}). Attempting partial extraction...")
 
-            # Fallback: pull out whatever we can via regex
+            def _extract_field(text: str, field: str, default):
+                """Extract a top-level JSON field value using bracket matching."""
+                m = re.search(rf'"{{field}}"\s*:\s*'.replace('{field}', field), text)
+                if not m:
+                    return default
+                start = m.end()
+                if start >= len(text):
+                    return default
+                ch = text[start]
+                if ch == 'n':  # null
+                    return default
+                if ch not in '[{':
+                    return default
+                closer = ']' if ch == '[' else '}'
+                depth = 0
+                for i in range(start, len(text)):
+                    if text[i] == ch:
+                        depth += 1
+                    elif text[i] == closer:
+                        depth -= 1
+                        if depth == 0:
+                            try:
+                                return json.loads(text[start:i + 1])
+                            except Exception:
+                                return default
+                return default
+
+            # narrative_summary (string — use regex)
             narrative_match = re.search(
                 r'"narrative_summary"\s*:\s*"(.*?)"(?:\s*,|\s*})',
                 raw,
@@ -301,11 +328,32 @@ class DocumentRetriever:
                 "Response was generated but could not be fully parsed due to length."
             )
 
+            # data_table
+            try:
+                raw_table = _extract_field(raw, "data_table", None)
+                data_table = [DynamicDataRow(**r) for r in raw_table] if raw_table else None
+            except Exception:
+                data_table = None
+
+            # chart
+            try:
+                raw_chart = _extract_field(raw, "chart", None)
+                chart = ChartConfiguration(**raw_chart) if raw_chart else None
+            except Exception:
+                chart = None
+
+            # all_citations
+            try:
+                raw_citations = _extract_field(raw, "all_citations", [])
+                all_citations = [PageCitation(**c) for c in raw_citations] if raw_citations else []
+            except Exception:
+                all_citations = []
+
             return ResearchResponse(
                 narrative_summary=narrative,
-                data_table=None,
-                chart=None,
-                all_citations=[]
+                data_table=data_table,
+                chart=chart,
+                all_citations=all_citations
             )
 
     def query(self, user_query: str) -> ResearchResponse:
