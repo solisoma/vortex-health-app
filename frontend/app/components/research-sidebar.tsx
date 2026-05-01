@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   Home,
   X,
-  BookAudioIcon,
   UploadIcon,
   NotebookPen,
   NotepadTextDashed,
@@ -17,8 +16,6 @@ const navItems = [
   { name: "Upload & Analyze", href: "/research/upload", icon: UploadIcon },
   { name: "AI Research Findings", href: "/research/studies", icon: NotebookPen },
   { name: "Citations", href: "/research/citations", icon: NotebookPen },
-
-
   { name: "Cohort Builder", href: "/research/cohort", icon: NotepadTextDashed },
 ];
 
@@ -37,7 +34,6 @@ export const Sidebar = ({
 }) => {
   const [isHovered, setIsHovered] = useState(false);
   const showFull = !collapsed || isHovered;
-  //   const [activePath, setActivePath] = useState("/research");
 
   return (
     <aside
