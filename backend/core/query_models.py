@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional, Union
+from typing import Dict, List, Optional, Union
 
 class PageCitation(BaseModel):
     document_id: str
@@ -8,7 +8,7 @@ class PageCitation(BaseModel):
 
 class DynamicDataRow(BaseModel):
     patient_id: str
-    extracted_attributes: dict = Field(default_factory=dict, description="Key-value pairs of patient data")
+    extracted_attributes: Dict[str, str] = Field(default_factory=dict, description="Key-value pairs of patient data")
 
 class ChartDataPoint(BaseModel):
     label: str

@@ -28,20 +28,20 @@ def main():
     if result.narrative_summary:
         print(f"\nSummary:\n{result.narrative_summary}")
 
-    # if result.data_table:
-    #     print(f"\nData Table ({len(result.data_table)} rows):")
-    #     for row in result.data_table:
-    #         print(f"  Patient {row.patient_id}: {row.extracted_attributes}")
+    if result.data_table:
+        print(f"\nData Table ({len(result.data_table)} rows):")
+        for row in result.data_table:
+            print(f"  Patient {row.patient_id}: {row.extracted_attributes}")
 
-    # if result.chart:
-    #     print(f"\nChart: [{result.chart.chart_type.upper()}] {result.chart.title}")
-    #     for point in result.chart.data_points:
-    #         print(f"  {point.label}: {point.value}")
+    if result.chart:
+        print(f"\nChart: [{result.chart.chart_type.upper()}] {result.chart.title}")
+        for point in result.chart.data_points:
+            print(f"  {point.label}: {point.value}")
 
-    # if result.all_citations:
-    #     print(f"\nCitations ({len(result.all_citations)}):")
-    #     for c in result.all_citations:
-    #         print(f"  [{c.document_id} | Page {c.page_number}] \"{c.exact_quote}\"")
+    if result.all_citations:
+        print(f"\nCitations ({len(result.all_citations)}):")
+        for c in result.all_citations:
+            print(f"  [{c.document_id} | Page {c.page_number}] \"{c.exact_quote}\"")
 
     print("\n" + "=" * 50)
 
