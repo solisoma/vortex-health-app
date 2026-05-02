@@ -43,7 +43,7 @@ export const Sidebar = ({
   return (
     <aside
       className={clsx(
-        "bg-[#0A1E42] text-white/70 transition-all duration-300 ease-in-out flex flex-col h-full shadow-2xl relative z-40",
+        "bg-[#0A1E42] text-white/70 transition-all duration-300 ease-in-out flex flex-col h-screen w-full shadow-2xl relative z-40",
         collapsed && !mobile ? "w-20" : "w-[260px]",
         mobile && "w-[260px]"
       )}
