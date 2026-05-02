@@ -37,3 +37,14 @@ class ResearchService:
     @staticmethod
     def get_history(db: Session):
         return db.query(ResearchSession).order_by(ResearchSession.created_at.desc()).all()
+
+    @staticmethod
+    def delete_session(db: Session, session_id: int):
+        session = db.query(ResearchSession).filter(ResearchSession.id == session_id).first()
+        if session:
+            # Cascading delete should handle result rows if configured, 
+            # otherwise we handle it here.
+            db.delete(session)
+            db.commit()
+            return True
+        return False

@@ -135,11 +135,20 @@ def query_documents(request: QueryRequest, db: Session = Depends(get_db)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/diagnose", response_model=DiagnosisResponse, tags=["Diagnosis"])
+@app.post("/diagnose", tags=["Diagnosis"])
 def diagnose(request: DiagnoseRequest, db: Session = Depends(get_db)):
+    """
+    Runs the agentic Diagnosis pipeline. Returns a stream of SSE events:
+    - type: 'thought' (AI reasoning)
+    - type: 'action' (Tool usage)
+    - type: 'result' (Final DiagnosisResponse)
+    """
     try:
-        return DiagnosisService.run_diagnosis(
-            db, request.patient_name, request.symptoms, request.image_base64, request.document_ids
+        return StreamingResponse(
+            DiagnosisService.run_diagnosis(
+                db, request.patient_name, request.symptoms, request.image_base64, request.document_ids
+            ),
+            media_type="text/event-stream"
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -179,6 +188,12 @@ def get_research_history(db: Session = Depends(get_db)):
         for r in rows
     ]
 
+@app.delete("/research/{session_id}", tags=["History"])
+def delete_research_session(session_id: int, db: Session = Depends(get_db)):
+    if ResearchService.delete_session(db, session_id):
+        return {"message": "Session deleted"}
+    raise HTTPException(status_code=404, detail="Session not found")
+
 @app.get("/history/diagnosis", response_model=List[DiagnosisHistoryItem], tags=["History"])
 def get_diagnosis_history(db: Session = Depends(get_db)):
     rows = DiagnosisService.get_history(db)
@@ -186,6 +201,12 @@ def get_diagnosis_history(db: Session = Depends(get_db)):
         DiagnosisHistoryItem(id=r.id, patient_name=r.patient_name, created_at=r.created_at)
         for r in rows
     ]
+
+@app.delete("/diagnosis/{session_id}", tags=["History"])
+def delete_diagnosis_session(session_id: int, db: Session = Depends(get_db)):
+    if DiagnosisService.delete_session(db, session_id):
+        return {"message": "Diagnosis deleted"}
+    raise HTTPException(status_code=404, detail="Diagnosis not found")
 
 if __name__ == "__main__":
     uvicorn.run("api.main:app", host="0.0.0.0", port=8000, reload=True)

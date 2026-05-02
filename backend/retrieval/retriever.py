@@ -2,7 +2,7 @@ import os
 import json
 import re
 from dataclasses import dataclass
-from typing import List, Optional, Union, Generator
+from typing import List, Optional, Union, Generator, Any
 from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -38,7 +38,8 @@ class ContextChunk:
 
 class DocumentRetriever:
     """
-    Agentic Research Agent powered by a parallelized RAPTOR traversal engine.
+    Agentic Research Agent with Live Traversal Streaming.
+    Exposes its internal 'drilling' process to the frontend in real-time.
     """
 
     def __init__(self, document_id: Union[str, List[str]], tree_path: str = None):
@@ -85,7 +86,6 @@ class DocumentRetriever:
         self._collected: List[ContextChunk] = []
 
     def _ask_router(self, children: list, query: str, batch_size: int = 50) -> RouterResponse:
-        """Presents sibling summaries to the LLM with concurrent batching."""
         batches = [(start, children[start : start + batch_size])
                    for start in range(0, len(children), batch_size)]
 
@@ -141,8 +141,8 @@ class DocumentRetriever:
                 all_decisions.extend(batch_decisions)
         return RouterResponse(relevant_children=all_decisions)
 
-    def _search_recursive(self, node: dict, query: str):
-        """Recursively traverses the RAPTOR tree concurrently."""
+    def _search_recursive(self, node: dict, query: str, update_sink: Any = None):
+        """Recursively traverses the RAPTOR tree concurrently. Optionally sinks drill events to a queue."""
         children = node.get("children", [])
         if not children:
             content = node.get("content") or node.get("summary", "")
@@ -157,13 +157,17 @@ class DocumentRetriever:
         try:
             router_res = self._ask_router(children, query)
             if not router_res.relevant_children:
-                print(f"  [Router] No relevant children found under '{node.get('header')}'")
                 return
 
             drill_targets = []
             for dec in router_res.relevant_children:
                 child = children[dec.index]
                 header = child.get('header', 'Untitled')
+                
+                # Report drilling progress to queue (thread-safe)
+                if update_sink is not None:
+                    update_sink.put(serialize_data("drill", f"{dec.action}: {header}"))
+                
                 print(f"    → [{dec.action}] {header}")
                 
                 if dec.action == "ANSWER":
@@ -179,7 +183,7 @@ class DocumentRetriever:
             
             if drill_targets:
                 with ThreadPoolExecutor(max_workers=5) as executor:
-                    list(executor.map(lambda c: self._search_recursive(c, query), drill_targets))
+                    list(executor.map(lambda c: self._search_recursive(c, query, update_sink), drill_targets))
         except Exception as e:
             print(f"  [Search Error] {e}")
 
@@ -188,10 +192,43 @@ class DocumentRetriever:
         """
         sub_query: A specific query to find facts, values, or comparisons in the documents.
         """
-        print(f"\n[Agent Action] Querying Library: '{sub_query}'")
-        print("Starting tree traversal...")
         self._collected = []
         self._search_recursive(self.tree, sub_query)
+        if not self._collected:
+            return "No specific information found for this sub-query."
+        return "\n\n---\n\n".join([c.format() for c in self._collected])
+
+    def search_library_stream(self, sub_query: str) -> Generator[str, None, str]:
+        """
+        A generator wrapper that yields drill events in real-time using a thread-safe Queue.
+        """
+        import queue
+        import threading
+        
+        print(f"\n[Agent Action] Querying Library: '{sub_query}'")
+        self._collected = []
+        q = queue.Queue()
+        
+        def background_search():
+            self._search_recursive(self.tree, sub_query, update_sink=q)
+            q.put(None) # Sentinel to close the generator
+
+        # Start search in background so we can yield from the queue in the main thread
+        search_thread = threading.Thread(target=background_search)
+        search_thread.start()
+        
+        while True:
+            event = q.get()
+            if event is None: # Sentinel received
+                break
+            yield event
+            
+        print(f"Traversal complete. Collected {len(self._collected)} context chunk(s).")
+        
+        if not self._collected:
+            return "No specific information found for this sub-query."
+        return "\n\n---\n\n".join([c.format() for c in self._collected])
+            
         print(f"Traversal complete. Collected {len(self._collected)} context chunk(s).")
         
         if not self._collected:
@@ -199,16 +236,20 @@ class DocumentRetriever:
         return "\n\n---\n\n".join([c.format() for c in self._collected])
 
     def query_stream(self, user_query: str) -> Generator[str, None, None]:
-        """Agentic loop with real-time SSE updates."""
+        """Agentic loop with real-time SSE updates including 'drill' events."""
         yield serialize_data("thought", f"Analyzing medical query: '{user_query}'...")
 
         messages = [
             {
                 "role": "system", 
                 "content": (
-                    "You are a precision-focused Medical Research Agent. "
-                    "Use 'search_library' with SPECIFIC KEYWORDS to find evidence. "
-                    "Avoid abstract queries. Always look for facts, tables, and citations."
+                    "You are a strictly evidence-based Medical Research Agent. "
+                    "Your primary goal is to answer queries using ONLY the 'search_library' tool. "
+                    "\n\nGROUNDING RULES:\n"
+                    "1. PRIORITIZE the information found in the documents over your own internal knowledge.\n"
+                    "2. Do NOT hallucinate data points. If a specific value (e.g. dosage) is not in the documents, do not guess.\n"
+                    "3. When calling 'search_library', use precise keywords to extract the most relevant data.\n"
+                    "4. Your final report must be a comprehensive ResearchResponse grounded in the evidence found."
                 )
             },
             {"role": "user", "content": user_query}
@@ -229,14 +270,24 @@ class DocumentRetriever:
                 args = json.loads(tc.function.arguments)
                 sq = args.get("sub_query")
                 yield serialize_data("action", f"Drilling into documents for: '{sq}'...")
-                res = self.search_library(sq)
-                messages.append({"role": "tool", "tool_call_id": tc.id, "name": "search_library", "content": res})
+                
+                # CALL THE STREAMING WRAPPER
+                context_gen = self.search_library_stream(sq)
+                try:
+                    while True:
+                        part = next(context_gen)
+                        yield part # Yield 'drill' SSE events to FE
+                except StopIteration as e:
+                    # The return value of the generator is the final context string
+                    res_context = e.value
+                
+                messages.append({"role": "tool", "tool_call_id": tc.id, "name": "search_library", "content": res_context})
 
-        yield serialize_data("thought", "Compiling research findings...")
+        yield serialize_data("thought", "Compiling final evidence-based report...")
         
         final = self.client.chat.completions.create(
             model=self.model,
-            messages=messages + [{"role": "system", "content": "Generate the final ResearchResponse JSON based on all evidence."}],
+            messages=messages + [{"role": "system", "content": "Generate the final ResearchResponse JSON. Use ONLY the evidence retrieved in the tool calls. Prioritize document facts over all else."}],
             response_format=get_json_schema_for_model(ResearchResponse, strict=False),
             temperature=0
         )
