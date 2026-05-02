@@ -23,12 +23,6 @@ export default function DashboardLayout({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [activePath, setActivePath] = useState<string | undefined>(pathname);
-
-  // Sync activePath with the current route
-  useEffect(() => {
-    setActivePath(pathname);
-  }, [pathname]);
 
   // Detect mobile screen
   useEffect(() => {
@@ -56,8 +50,6 @@ export default function DashboardLayout({
       <div className="hidden md:block">
         <Sidebar
           collapsed={collapsed}
-          onTabSwitch={(path) => setActivePath(path)}
-          activePath={activePath}
           onCollapse={() => setCollapsed(!collapsed)}
         />
       </div>
@@ -89,13 +81,11 @@ export default function DashboardLayout({
       </div>
 
       {/* Main content area */}
-      <div className="flex flex-col flex-1 min-w-0">
-        <Header
-          onToggleSidebar={handleToggle}
-          title={pageInfo.title}
-          subtitle={pageInfo.subtitle}
-        />
-        <main className="flex-1 p-6">{children}</main>
+      <div className="flex flex-col flex-1 min-w-0 bg-[#F4F7FA]">
+        <Header onToggleSidebar={handleToggle} />
+        <main className="flex-1 p-8 overflow-y-auto no-scrollbar">
+          {children}
+        </main>
       </div>
     </div>
   );
