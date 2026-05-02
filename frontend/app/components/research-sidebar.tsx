@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
+  NotebookPen,
+  NotepadTextDashed,
   UploadIcon,
   LayoutGrid,
   ClipboardList,
@@ -22,9 +24,9 @@ import clsx from "clsx";
 const navItems = [
   { name: "Dashboard", href: "/research", icon: Home },
   { name: "Upload & Analyze", href: "/research/upload", icon: UploadIcon },
-  { name: "Studies", href: "/research/studies", icon: LayoutGrid },
-  { name: "Cohort Builder", href: "/research/cohort", icon: ClipboardList },
-  { name: "Citations", href: "/research/citations", icon: Quote },
+  { name: "AI Research Findings", href: "/research/studies", icon: NotebookPen },
+  { name: "Citations", href: "/research/citations", icon: NotebookPen },
+  { name: "Cohort Builder", href: "/research/cohort", icon: NotepadTextDashed },
 ];
 
 export const Sidebar = ({
