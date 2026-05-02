@@ -5,9 +5,84 @@
   --foreground: #171717;
 }
 
-@theme inline {
+@theme {
+  /* ── Brand ─────────────────────────────────────────── */
+  --color-primary: #1768AC;       /* existing primary blue */
+  --color-secondary: #9333ea;
+  --color-accent: #f59e0b;
+
+  /* ── UI Colors extracted from design mockup ─────────── */
+  --color-nav-blue: #1565C0;      /* header / nav bar background */
+  --color-btn-blue: #1A6DC8;      /* "Analyze Patient" button */
+  --color-page-bg: #EEF2F7;       /* light blue-gray page background */
+  --color-surface: #FFFFFF;       /* input fields, cards */
+
+  /* Status */
+  --color-status-green: #4CAF50;  /* online indicator dot */
+
+  /* ── Assessment Results — extracted from design mockup ── */
+
+  /* Success / Assessment Complete card */
+  --color-success-bg: #E8F5E9;    /* light mint card background */
+  --color-success: #2E7D32;       /* green check icon + heading text */
+
+  /* Condition likelihood badges */
+  --color-likely-bg: #F5A623;     /* "LIKELY" amber badge background */
+  --color-possible-bg: #DBEAFE;   /* "POSSIBLE" light-blue badge bg */
+  --color-possible-text: #2563EB; /* "POSSIBLE" badge text */
+
+  /* Condition icon circles */
+  --color-icon-circle-amber: #FEF3C7;  /* Malaria icon bg */
+  --color-icon-circle-blue: #DBEAFE;   /* Typhoid / steps icon bg */
+  --color-icon-circle-blue-dark: #BFDBFE; /* deeper blue icon circles */
+
+  /* Severity / Danger */
+  --color-severe: #DC2626;        /* "SEVERE" badge + first aid icon */
+  --color-severe-bg: #FEE2E2;     /* severe alert row background */
+
+  /* Recommended Next Steps section */
+  --color-steps-bg: #EFF6FF;      /* steps card background */
+
+  /* Disclaimer / Warning card */
+  --color-warning-bg: #FFFBEB;    /* light amber disclaimer bg */
+  --color-warning-text: #92400E;  /* disclaimer body text */
+
+  /* Borders */
+  --color-border: #D1D9E6;        /* input & chip borders */
+  --color-card-border: #E5E8EF;   /* card / section divider borders */
+
+  /* Text scale */
+  --color-text-heading: #FFFFFF;  /* header / button labels */
+  --color-text-body: #374151;     /* primary body text */
+  --color-text-muted: #9CA3AF;    /* timestamps, secondary info */
+  --color-text-strong: #111827;   /* bold percentages / emphasis */
+  --color-text-chip: #4A6082;     /* unselected chip text */
+  --color-text-chip-active: #1565C0; /* selected chip text */
+  --color-text-icon: #4B5563;     /* icon color */
+  --color-text-label: #6B7280;    /* section label gray */
+
+  /* ── Upload & Analyze page ─────────────────────────── */
+  --color-drop-zone-border: #CBD5E1;
+  --color-drop-zone-hover: #1768AC;
+  --color-file-pdf: #EF4444;
+  --color-file-docx: #3B82F6;
+  --color-file-txt: #6B7280;
+  --color-file-csv: #10B981;
+  --color-goal-selected-bg: #EFF6FF;
+  --color-goal-selected-border: #1768AC;
+  --color-summary-bg: #F8FAFC;
+
+  /* ── Dark mode surfaces ─────────────────────────────── */
+  --color-stroke-dark: #2d3135;
+  --color-dark-bg: #0f1115;
+  --color-dark-secondary: #1a1d21;
+  --color-dark-tertiary: #2a2e33;
+
+  /* ── Background / foreground tokens ────────────────── */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
+  /* ── Fonts ──────────────────────────────────────────── */
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
