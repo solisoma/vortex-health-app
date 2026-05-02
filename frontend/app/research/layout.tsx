@@ -45,9 +45,14 @@ export default function DashboardLayout({
   const pageInfo = PAGE_TITLES[pathname] ?? { title: "Research Dashboard" };
 
   return (
-    <div className="flex min-h-screen bg-page-bg">
-      {/* Desktop Sidebar */}
-      <div className="hidden md:block">
+    <div className="min-h-screen bg-page-bg">
+      {/* Desktop Sidebar — fixed to viewport */}
+      <div
+        className={clsx(
+          "hidden md:flex fixed top-0 left-0 h-screen z-40 transition-all duration-300",
+          collapsed ? "w-20" : "w-[260px]"
+        )}
+      >
         <Sidebar
           collapsed={collapsed}
           onCollapse={() => setCollapsed(!collapsed)}
@@ -80,8 +85,13 @@ export default function DashboardLayout({
         />
       </div>
 
-      {/* Main content area */}
-      <div className="flex flex-col flex-1 min-w-0 bg-[#F4F7FA]">
+      {/* Main content area — offset by sidebar width */}
+      <div
+        className={clsx(
+          "flex flex-col min-h-screen bg-[#F4F7FA] transition-all duration-300",
+          collapsed ? "md:ml-20" : "md:ml-[260px]"
+        )}
+      >
         <Header onToggleSidebar={handleToggle} />
         <main className="flex-1 p-8 overflow-y-auto no-scrollbar">
           {children}
