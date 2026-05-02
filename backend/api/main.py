@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -118,10 +119,19 @@ def ingest_document(request: IngestRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/query", response_model=ResearchResponse, tags=["Research"])
+@app.post("/query", tags=["Research"])
 def query_documents(request: QueryRequest, db: Session = Depends(get_db)):
+    """
+    Runs the agentic RAG pipeline. Returns a stream of SSE events:
+    - type: 'thought' (AI reasoning)
+    - type: 'action' (Tool usage)
+    - type: 'result' (Final ResearchResponse)
+    """
     try:
-        return ResearchService.run_query(db, request.query, request.document_ids)
+        return StreamingResponse(
+            ResearchService.run_query(db, request.query, request.document_ids),
+            media_type="text/event-stream"
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

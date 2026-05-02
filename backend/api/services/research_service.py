@@ -6,28 +6,33 @@ class ResearchService:
     @staticmethod
     def run_query(db: Session, query: str, document_ids: list):
         retriever = DocumentRetriever(document_id=document_ids)
-        result = retriever.query(query)
-
-        # 1. Save Research Session
-        session = ResearchSession(
-            query_text=query,
-            document_ids=document_ids,
-            result_data=result.model_dump()
-        )
-        db.add(session)
-        db.flush() # Get session ID
-
-        # 2. Save Data Points (Result Rows)
-        if result.data_table:
-            for row in result.data_table:
-                db.add(ResearchResultRow(
-                    session_id=session.id,
-                    label=row.patient_id,
-                    data=row.extracted_attributes
-                ))
         
-        db.commit()
-        return result
+        for update in retriever.query_stream(query):
+            yield update
+
+        # Once streaming is done, use the result stored on the retriever object
+        final_result = retriever.final_result
+
+
+        # Once streaming is done, save the final result to DB
+        if final_result:
+            session = ResearchSession(
+                query_text=query,
+                document_ids=document_ids,
+                result_data=final_result
+            )
+            db.add(session)
+            db.flush()
+
+            if final_result.get("data_table"):
+                for row in final_result["data_table"]:
+                    db.add(ResearchResultRow(
+                        session_id=session.id,
+                        label=row.get("patient_id"),
+                        data=row.get("extracted_attributes")
+                    ))
+            db.commit()
+
 
     @staticmethod
     def get_history(db: Session):
