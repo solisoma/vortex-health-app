@@ -54,7 +54,7 @@ export default function RootPage() {
         </section>
 
         <div className="mt-12 grid gap-6 md:grid-cols-2">
-          <article className="rounded-[2rem] border border-slate-200 bg-white/90 p-8 shadow-lg shadow-slate-200/50 transition hover:-translate-y-1 hover:shadow-slate-300/60">
+          <article className="rounded-4xl border border-slate-200 bg-white/90 p-8 shadow-lg shadow-slate-200/50 transition hover:-translate-y-1 hover:shadow-slate-300/60">
             <div className="flex flex-col gap-4">
               <h2 className="text-2xl font-semibold text-primary">Doctor</h2>
               <p className="text-sm leading-6 text-slate-600">
@@ -71,7 +71,7 @@ export default function RootPage() {
             </div>
           </article>
 
-          <article className="rounded-[2rem] border border-slate-200 bg-white/90 p-8 shadow-lg shadow-slate-200/50 transition hover:-translate-y-1 hover:shadow-slate-300/60">
+          <article className="rounded-4xl border border-slate-200 bg-white/90 p-8 shadow-lg shadow-slate-200/50 transition hover:-translate-y-1 hover:shadow-slate-300/60">
             <div className="flex flex-col gap-4">
               <h2 className="text-2xl font-semibold text-primary">
                 Researcher
