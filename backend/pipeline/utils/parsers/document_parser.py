@@ -1,5 +1,5 @@
 import math
-from typing import List, Optional, Callable
+from typing import List, Optional, Callable, Generator
 from pipeline.utils.common.base_parser import BaseStatefulParser
 from pipeline.ingestion_models import Branch
 from pipeline.utils.core.helper_fns import deserialize_branch
@@ -10,10 +10,11 @@ class StatefulDocumentParser(BaseStatefulParser):
     def __init__(self, document_id: str, file_path: str):
         super().__init__(document_id, file_path)
 
-    def process_document_statefully(self, extractor_func: Callable[[str], List[str]], n_value: Optional[int] = None) -> Branch:
-        """Main loop for stateful document parsing."""
-        # Use the provided extraction strategy to get chunks/pages
+    def process_document_statefully(self, extractor_func: Callable[[str], List[str]], n_value: Optional[int] = None) -> Generator[str, None, Branch]:
+        """Main loop for stateful document parsing with progress streaming."""
+        yield "Extracting text from document..."
         pages = extractor_func(self.file_path)
+        total_pages = len(pages)
 
         master_document_branch = Branch(
             header=f"Document: {self.document_id}",
@@ -30,7 +31,7 @@ class StatefulDocumentParser(BaseStatefulParser):
             current_active_header = checkpoint["last_header"]
             restored = [deserialize_branch(b) for b in checkpoint["branches"]]
             master_document_branch.children.extend(restored)
-            print(f"Resuming from checkpoint at segment {resume_from + 1} ({resume_from} segments parsed).")
+            yield f"Resuming ingestion from page {resume_from + 1}..."
         else:
             resume_from = 0
             current_active_header = "Introduction"
@@ -39,7 +40,7 @@ class StatefulDocumentParser(BaseStatefulParser):
             if page_num <= resume_from:
                 continue
 
-            print(f"Processing Segment {page_num}/{len(pages)}...")
+            yield f"Parsing segment {page_num} of {total_pages}..."
             page_branches = self.tree_builder.build_branch_recursive(
                 text=page_text,
                 current_page=page_num,
@@ -56,17 +57,18 @@ class StatefulDocumentParser(BaseStatefulParser):
                 last_header=current_active_header
             )
 
-        print("Document fully parsed. Rolling up summaries...")
+        yield "Generating segment summaries..."
         self.tree_builder.summarize_tree_recursive(master_document_branch)
 
         if n_value is not None:
             N = n_value
-            print(f"Clustering tree (N={N} — provided via parameter)...")
+            yield f"Clustering knowledge tree (N={N})..."
         else:
-            N = max(3, min(8, math.ceil(len(pages) / 10)))
-            print(f"Clustering tree (N={N} — auto-tuned for {len(pages)}-segment document)...")
+            N = max(3, min(8, math.ceil(total_pages / 10)))
+            yield f"Auto-tuning knowledge hierarchy (N={N})..."
         
         self.tree_builder.cluster_tree_recursive(master_document_branch, N=N)
 
+        yield "Finalizing ingestion..."
         self._clear_checkpoint()
         return master_document_branch

@@ -4,15 +4,13 @@ import uvicorn
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from core.query_models import ResearchResponse, DiagnosisResponse
 from db.session import SessionLocal, init_db
 
 # Import Services
@@ -120,10 +118,19 @@ def list_documents(db: Session = Depends(get_db)):
         for row in rows
     ]
 
-@app.post("/ingest", response_model=IngestResponse, tags=["Documents"])
-def ingest_document(request: IngestRequest):
+@app.post("/ingest", tags=["Documents"])
+def ingest_document(document_id: str = Form(...), file: UploadFile = File(...)):
+    """
+    Ingests a document (PDF, DOCX, TXT) with real-time progress streaming.
+    Returns a stream of SSE events:
+    - type: 'progress' (Current status)
+    - type: 'result' (Final confirmation)
+    """
     try:
-        return DocumentService.ingest_document(request.document_id, request.file_path)
+        return StreamingResponse(
+            DocumentService.ingest_document(document_id, file),
+            media_type="text/event-stream"
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
