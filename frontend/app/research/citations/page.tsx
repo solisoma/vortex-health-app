@@ -203,6 +203,7 @@ export default function CitationViewerPage() {
                        <div className="flex items-center gap-2"><span className="font-black text-[#0F172A]">Patient ID:</span> <span className="text-slate-600">D772</span></div>
                        <div className="flex items-center gap-2 justify-end"><span className="font-black text-[#0F172A]">Visit Date:</span> <span className="text-slate-600">05/09/2025</span></div>
                        <div className="flex items-center gap-2"><span className="font-black text-[#0F172A]">Age:</span> <span className="text-slate-600">51</span></div>
+                       <div className="flex items-center gap-2 justify-end"><span className="font-black text-[#0F172A]">Gender:</span> <span className="text-slate-600">Male</span></div>
                     </div>
 
                     <div className="space-y-8 mt-4">
