@@ -33,7 +33,6 @@ const PATIENTS = [
 
 export default function CohortBuilderPage() {
   const [step, setStep] = useState(1);
-  const [mode, setMode] = useState<"Basic" | "Advanced">("Basic");
 
   return (
     <div className="flex flex-col gap-6 max-w-[1600px] mx-auto animate-in fade-in duration-500">
@@ -87,16 +86,7 @@ export default function CohortBuilderPage() {
                 <h2 className="text-[15px] font-bold text-slate-800">Define Your Cohort</h2>
                 <p className="text-xs text-slate-500 mt-1">Set inclusion and exclusion criteria to find eligible patients.</p>
               </div>
-              <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-                <button 
-                  onClick={() => setMode("Basic")}
-                  className={clsx("px-4 py-1.5 text-xs font-bold rounded-md transition-all", mode === "Basic" ? "bg-white text-[#1565C0] shadow-sm" : "text-slate-500 hover:text-slate-700")}
-                >Basic</button>
-                <button 
-                  onClick={() => setMode("Advanced")}
-                  className={clsx("px-4 py-1.5 text-xs font-bold rounded-md transition-all", mode === "Advanced" ? "bg-white text-[#1565C0] shadow-sm" : "text-slate-500 hover:text-slate-700")}
-                >Advanced</button>
-              </div>
+
             </div>
 
             <div className="p-5 flex flex-col gap-8">
