@@ -249,7 +249,8 @@ class DocumentRetriever:
                     "1. PRIORITIZE the information found in the documents over your own internal knowledge.\n"
                     "2. Do NOT hallucinate data points. If a specific value (e.g. dosage) is not in the documents, do not guess.\n"
                     "3. When calling 'search_library', use precise keywords to extract the most relevant data.\n"
-                    "4. Your final report must be a comprehensive ResearchResponse grounded in the evidence found."
+                    "4. HIPAA COMPLIANCE: If you find real patient names or PII in the documents, you MUST de-identify them. Replace real names with generic identifiers (e.g., 'Patient A', 'Patient ID #123') in all summaries and data tables."
+                    "5. Your final report must be a comprehensive ResearchResponse grounded in the evidence found."
                 )
             },
             {"role": "user", "content": user_query}

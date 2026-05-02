@@ -27,9 +27,17 @@ init_db()
 # ── App ────────────────────────────────────────────────────────────────────────
 
 app = FastAPI(
-    title="Vortex Health API",
-    version="1.0",
-    description="RAPTOR-powered medical research and diagnosis assistant.",
+    title="Vortex Health Intelligence API",
+    description=(
+        "An advanced agentic platform for medical research and clinical diagnosis. "
+        "Features real-time RAPTOR tree traversal streaming (SSE), longitudinal patient history analysis, "
+        "and dynamic medical cohort building via SQL-level JSON filtering."
+    ),
+    version="1.0.0",
+    contact={
+        "name": "Vortex Health Dev Team",
+        "url": "http://localhost:3000",
+    },
 )
 
 app.add_middleware(
