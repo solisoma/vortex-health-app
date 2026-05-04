@@ -1,9 +1,9 @@
-// ── Shared API Configuration & Utilities ──────────────────────────────────────
+//  Shared API Configuration & Utilities 
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-// ── SSE Stream Parser ─────────────────────────────────────────────────────────
+//  SSE Stream Parser 
 
 export interface SSEEvent {
   type: string;
