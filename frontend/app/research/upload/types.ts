@@ -1,4 +1,12 @@
-// ── File Upload Types ──────────────────────────────────────────
+// Document Types (from backend)
+
+export interface DocumentSummary {
+  document_id: string;
+  file_name: string | null;
+  created_at: string;
+}
+
+// File Upload Types (used by Documents page) 
 
 export type FileStatus = "uploading" | "processing" | "ready" | "error";
 
@@ -15,7 +23,7 @@ export interface UploadedFile {
   error?: string;
 }
 
-// ── Analysis Configuration Types ──────────────────────────────
+// Analysis Configuration Types
 
 export type AnalysisGoal =
   | "adverse_event"
@@ -38,11 +46,11 @@ export interface AnalysisConfig {
   customQuery: string; // empty string if not provided
 }
 
-// ── API Request / Response Types ──────────────────────────────
+// API Request / Response Types
 
-export interface RunAnalysisRequest {
-  fileIds: string[];
-  config: AnalysisConfig;
+export interface QueryRequest {
+  query: string;
+  document_ids: string[];
 }
 
 export interface Citation {

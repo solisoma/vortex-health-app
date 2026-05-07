@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Home,
   UploadIcon,
+  FileText,
   LayoutGrid,
   ClipboardList,
   Users,
@@ -15,13 +16,15 @@ import {
   ChevronDown,
   ChevronLeft,
   LogOut,
-  Hexagon
+  Hexagon,
+  Search
 } from "lucide-react";
 import clsx from "clsx";
 
 const navItems = [
   { name: "Dashboard", href: "/research", icon: Home },
-  { name: "Upload & Analyze", href: "/research/upload", icon: UploadIcon },
+  { name: "Documents", href: "/research/documents", icon: FileText },
+  { name: "Analyze", href: "/research/upload", icon: Search },
   { name: "Studies", href: "/research/studies", icon: LayoutGrid },
   { name: "Cohort Builder", href: "/research/cohort", icon: ClipboardList },
   { name: "Citations", href: "/research/citations", icon: Quote },
