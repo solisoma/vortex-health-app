@@ -10,10 +10,41 @@ class DocumentService:
         return db.query(DocumentTree).order_by(DocumentTree.created_at.desc()).all()
 
     @staticmethod
-    def ingest_document(document_id: str, file: UploadFile):
+    def get_document_metadata(db: Session, document_id: str):
+        tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+        if not tree:
+            return None
+        return {
+            "document_id": tree.document_id,
+            "file_name": tree.file_name,
+            "created_at": tree.created_at,
+            "n_value": tree.n_value,
+        }
+
+    @staticmethod
+    def get_document_file_path(db: Session, document_id: str):
+        tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+        if not tree:
+            return None
+            
+        file_name = tree.file_name or ""
+        _, ext = os.path.splitext(file_name)
+        
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        backend_dir = os.path.dirname(os.path.dirname(current_dir))
+        file_path = os.path.join(backend_dir, "uploads", f"{document_id}{ext}")
+        
+        if os.path.exists(file_path):
+            return file_path
+        return None
+
+    @staticmethod
+    def ingest_document(document_id: str, n_value: int, file: UploadFile):
         from pipeline.ingestor import Ingestor
         from core.utils import serialize_data
-        
+        from pipeline.utils.storage.storage_manager import StorageManager
+        from pipeline.utils.core.helper_fns import serialize_branch
+
         # Ensure uploads directory exists in the backend folder
         current_dir = os.path.dirname(os.path.abspath(__file__))
         backend_dir = os.path.dirname(os.path.dirname(current_dir))
@@ -23,32 +54,42 @@ class DocumentService:
             os.makedirs(upload_dir, exist_ok=True)
             print(f"[Ingestion] Created directory: {upload_dir}")
         
-        # Save the uploaded file temporarily (sanitize filename)
-        # We MUST have a fallback if filename is empty, otherwise open() fails.
+        # Use document_id as the stored filename to guarantee uniqueness and easy retrieval
         raw_filename = file.filename or ""
-        filename = os.path.basename(raw_filename)
-        if not filename:
-            import time
-            filename = f"upload_{int(time.time())}.dat"
+        _, ext = os.path.splitext(raw_filename)
+        if not ext:
+            ext = ".dat"
             
-        temp_path = os.path.join(upload_dir, filename)
-        print(f"[Ingestion] Saving temp file to: {temp_path}")
+        stored_filename = f"{document_id}{ext}"
+        file_path = os.path.join(upload_dir, stored_filename)
+        print(f"[Ingestion] Saving permanent file to: {file_path}")
         
-        with open(temp_path, "wb") as buffer:
+        with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
             
         try:
             # Run the ingestion pipeline as a generator
-            gen = Ingestor.process_file(document_id=document_id, file_path=temp_path)
+            gen = Ingestor.process_file(document_id=document_id, file_path=file_path, n_value=n_value)
+            master_branch = None
             while True:
                 try:
                     update = next(gen)
                     yield serialize_data("progress", update)
-                except StopIteration:
+                except StopIteration as e:
+                    master_branch = e.value
                     break
+            
+            if master_branch:
+                StorageManager.save_document_tree(
+                    document_id=document_id,
+                    tree_data=serialize_branch(master_branch),
+                    file_name=raw_filename,
+                    n_value=n_value
+                )
 
             yield serialize_data("result", {"document_id": document_id, "message": "Ingested successfully."})
-        finally:
-            # Clean up the temporary file
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
+        except Exception as e:
+            # Only clean up the file if ingestion completely failed
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            raise e
