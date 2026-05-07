@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 
 from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -81,6 +81,10 @@ class CreateCohortRequest(BaseModel):
     research_session_id: int
     filter_criteria: Dict[str, Any]
 
+class PreviewCohortRequest(BaseModel):
+    research_session_id: int
+    filter_criteria: Dict[str, Any]
+
 class DocumentSummary(BaseModel):
     document_id: str
     file_name: Optional[str]
@@ -118,8 +122,22 @@ def list_documents(db: Session = Depends(get_db)):
         for row in rows
     ]
 
+@app.get("/documents/{document_id}/content", tags=["Documents"])
+def get_document_content(document_id: str, db: Session = Depends(get_db)):
+    file_path = DocumentService.get_document_file_path(db, document_id)
+    if file_path is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return FileResponse(file_path)
+
+@app.get("/documents/{document_id}/metadata", tags=["Documents"])
+def get_document_metadata(document_id: str, db: Session = Depends(get_db)):
+    meta = DocumentService.get_document_metadata(db, document_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return meta
+
 @app.post("/ingest", tags=["Documents"])
-def ingest_document(document_id: str = Form(...), file: UploadFile = File(...)):
+def ingest_document(document_id: str = Form(...), n_value: int = Form(..., description="The maximum number of children per node during RAPTOR tree clustering"), file: UploadFile = File(...)):
     """
     Ingests a document (PDF, DOCX, TXT) with real-time progress streaming.
     Returns a stream of SSE events:
@@ -128,7 +146,7 @@ def ingest_document(document_id: str = Form(...), file: UploadFile = File(...)):
     """
     try:
         return StreamingResponse(
-            DocumentService.ingest_document(document_id, file),
+            DocumentService.ingest_document(document_id, n_value, file),
             media_type="text/event-stream"
         )
     except Exception as e:
@@ -178,6 +196,10 @@ def create_cohort(request: CreateCohortRequest, db: Session = Depends(get_db)):
         research_session_id=cohort.research_session_id, created_at=cohort.created_at
     )
 
+@app.post("/cohorts/preview", tags=["Cohorts"])
+def preview_cohort(request: PreviewCohortRequest, db: Session = Depends(get_db)):
+    return CohortService.preview_cohort(db, request.research_session_id, request.filter_criteria)
+
 @app.get("/cohorts", response_model=List[CohortSummary], tags=["Cohorts"])
 def list_cohorts(db: Session = Depends(get_db)):
     rows = CohortService.list_cohorts(db)
@@ -188,12 +210,34 @@ def list_cohorts(db: Session = Depends(get_db)):
         ) for r in rows
     ]
 
-@app.get("/cohorts/{cohort_id}/data", tags=["Cohorts"])
-def get_cohort_data(cohort_id: int, db: Session = Depends(get_db)):
-    rows = CohortService.get_cohort_data(db, cohort_id)
-    if rows is None:
+@app.get("/cohorts/{cohort_id}/summary", tags=["Cohorts"])
+def get_cohort_summary(cohort_id: int, db: Session = Depends(get_db)):
+    summary = CohortService.get_cohort_summary(db, cohort_id)
+    if summary is None:
         raise HTTPException(status_code=404, detail="Cohort not found")
-    return [{"id": r.id, "label": r.label, "data": r.data} for r in rows]
+    return summary
+
+@app.get("/cohorts/{cohort_id}/data", tags=["Cohorts"])
+def get_cohort_data(cohort_id: int, page: int = 1, size: int = 50, db: Session = Depends(get_db)):
+    data = CohortService.get_cohort_data(db, cohort_id, page, size)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Cohort not found")
+    return data
+
+@app.get("/cohorts/{cohort_id}/export", tags=["Cohorts"])
+def export_cohort(cohort_id: int, format: str = "csv", db: Session = Depends(get_db)):
+    if format != "csv":
+        raise HTTPException(status_code=400, detail="Only csv format is supported currently")
+    
+    csv_data = CohortService.export_cohort(db, cohort_id, format)
+    if csv_data is None:
+        raise HTTPException(status_code=404, detail="Cohort not found")
+        
+    return Response(
+        content=csv_data, 
+        media_type="text/csv", 
+        headers={"Content-Disposition": f"attachment; filename=cohort_{cohort_id}.csv"}
+    )
 
 @app.get("/history/research", response_model=List[ResearchHistoryItem], tags=["History"])
 def get_research_history(db: Session = Depends(get_db)):
@@ -202,6 +246,27 @@ def get_research_history(db: Session = Depends(get_db)):
         ResearchHistoryItem(id=r.id, query_text=r.query_text, document_ids=r.document_ids, created_at=r.created_at)
         for r in rows
     ]
+
+@app.get("/research/{session_id}", tags=["History"])
+def get_research_session(session_id: int, db: Session = Depends(get_db)):
+    session = ResearchService.get_session(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return {
+        "id": session.id,
+        "query_text": session.query_text,
+        "document_ids": session.document_ids,
+        "result_data": session.result_data,
+        "created_at": session.created_at
+    }
+
+@app.get("/research/{session_id}/findings", tags=["History"])
+def get_research_findings(session_id: int, page: int = 1, size: int = 20, db: Session = Depends(get_db)):
+    return ResearchService.get_findings_paginated(db, session_id, page, size)
+
+@app.get("/research/{session_id}/schema", tags=["History"])
+def get_research_schema(session_id: int, db: Session = Depends(get_db)):
+    return ResearchService.get_schema(db, session_id)
 
 @app.delete("/research/{session_id}", tags=["History"])
 def delete_research_session(session_id: int, db: Session = Depends(get_db)):
