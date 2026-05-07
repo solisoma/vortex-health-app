@@ -8,7 +8,8 @@ import { Header } from "../components/research-header";
 
 const PAGE_TITLES: Record<string, { title: string; subtitle?: string }> = {
   "/research": { title: "Research Dashboard" },
-  "/research/upload": { title: "Upload & Analyze", subtitle: "Upload clinical documents and run AI-powered analysis" },
+  "/research/documents": { title: "Document Library", subtitle: "Upload and manage your clinical documents" },
+  "/research/upload": { title: "Analyze Documents", subtitle: "Select documents and run AI-powered analysis" },
   "/research/studies": { title: "AI Research Findings", subtitle: "Analysis complete" },
   "/research/cohort": { title: "Cohort Builder" },
   "/research/citations": { title: "Citations" },
