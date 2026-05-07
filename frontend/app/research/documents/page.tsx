@@ -4,7 +4,8 @@ import { useState, useCallback, useEffect } from "react";
 import FileDropZone from "../../components/upload/FileDropZone";
 import { fetchDocuments, ingestDocument, type DocumentSummary } from "./api";
 
-// ── Local types for tracking upload progress ──────────────────────────────────
+// Local types for tracking upload progress 
+
 
 type IngestionStatus = "uploading" | "processing" | "ready" | "error";
 
@@ -17,7 +18,7 @@ interface TrackedDocument {
   error?: string;
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// Helpers 
 
 function generateDocId(): string {
   return `doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -51,7 +52,7 @@ function getFileExt(name: string): string {
   return (name.split(".").pop() ?? "txt").toLowerCase();
 }
 
-// ── Page Component ────────────────────────────────────────────────────────────
+// ── Page Component 
 
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<TrackedDocument[]>([]);
