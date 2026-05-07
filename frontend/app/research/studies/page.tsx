@@ -126,7 +126,7 @@ export default function FindingsPage() {
       })
     : "";
 
-  // ── Full-page loading ─────────────────────────────────────────────────────
+  // ── Full-page loading 
   if (isLoadingHistory) {
     return (
       <div className="max-w-7xl mx-auto flex items-center justify-center py-24">
@@ -138,7 +138,7 @@ export default function FindingsPage() {
     );
   }
 
-  // ── Empty state — no research sessions yet ────────────────────────────────
+  // ── Empty state — no research sessions yet 
   if (history.length === 0) {
     return (
       <div className="max-w-7xl mx-auto">
@@ -184,7 +184,7 @@ export default function FindingsPage() {
     );
   }
 
-  // ── Main view ─────────────────────────────────────────────────────────────
+  //  Main view
   return (
     <div className="max-w-7xl mx-auto lg:overflow-x-scroll">
       {/* Page header */}
