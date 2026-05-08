@@ -14,41 +14,48 @@ class DocumentService:
         from pipeline.ingestor import Ingestor
         from core.utils import serialize_data
         
-        # Ensure uploads directory exists in the backend folder
+        # Ensure storage directory exists
         current_dir = os.path.dirname(os.path.abspath(__file__))
         backend_dir = os.path.dirname(os.path.dirname(current_dir))
-        upload_dir = os.path.join(backend_dir, "uploads")
+        storage_dir = os.path.join(backend_dir, "storage")
+        os.makedirs(storage_dir, exist_ok=True)
         
-        if not os.path.exists(upload_dir):
-            os.makedirs(upload_dir, exist_ok=True)
-            print(f"[Ingestion] Created directory: {upload_dir}")
-        
-        # Save the uploaded file temporarily (sanitize filename)
-        # We MUST have a fallback if filename is empty, otherwise open() fails.
         raw_filename = file.filename or ""
         filename = os.path.basename(raw_filename)
         if not filename:
             import time
             filename = f"upload_{int(time.time())}.dat"
             
-        temp_path = os.path.join(upload_dir, filename)
-        print(f"[Ingestion] Saving temp file to: {temp_path}")
+        perm_path = os.path.join(storage_dir, filename)
         
-        with open(temp_path, "wb") as buffer:
+        with open(perm_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
             
         try:
+            from pipeline.utils.storage.storage_manager import StorageManager
+            from pipeline.utils.core.helper_fns import serialize_branch
+            
             # Run the ingestion pipeline as a generator
-            gen = Ingestor.process_file(document_id=document_id, file_path=temp_path)
+            gen = Ingestor.process_file(document_id=document_id, file_path=perm_path)
+            master_branch = None
             while True:
                 try:
                     update = next(gen)
                     yield serialize_data("progress", update)
-                except StopIteration:
+                except StopIteration as e:
+                    master_branch = e.value
                     break
+            
+            if master_branch:
+                StorageManager.save_document_tree(
+                    document_id=document_id,
+                    tree_data=serialize_branch(master_branch),
+                    file_name=filename,
+                    file_path=perm_path
+                )
 
             yield serialize_data("result", {"document_id": document_id, "message": "Ingested successfully."})
-        finally:
-            # Clean up the temporary file
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
+        except Exception as e:
+            if os.path.exists(perm_path):
+                os.remove(perm_path)
+            yield serialize_data("error", {"message": str(e)})

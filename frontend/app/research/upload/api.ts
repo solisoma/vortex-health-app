@@ -1,10 +1,9 @@
 
-
 import type { UploadedFile, FileType, RunAnalysisRequest, RunAnalysisResponse } from "./types";
 
-// Helpers 
+const API = "http://localhost:8000";
 
-let fileCounter = 0;
+// Helpers
 
 function inferFileType(name: string): FileType {
   const ext = name.split(".").pop()?.toLowerCase();
@@ -17,65 +16,54 @@ function inferFileType(name: string): FileType {
   }
 }
 
-function randomRecordCount(): number {
-  return Math.floor(Math.random() * 2000) + 200;
-}
-
-// Mock Upload 
+// Upload
 
 export async function uploadFile(file: File): Promise<UploadedFile> {
-  // Simulate network latency
-  await new Promise((r) => setTimeout(r, 800 + Math.random() * 1200));
+  const formData = new FormData();
+  formData.append("file", file);
 
-  fileCounter += 1;
+  const response = await fetch(`${API}/documents/ingest`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error("Upload failed");
+  }
+
+  const result = await response.json();
 
   return {
-    id: `file-${fileCounter}-${Date.now()}`,
-    name: file.name,
+    id: result.document_id,
+    name: result.file_name,
     type: inferFileType(file.name),
     sizeBytes: file.size,
-    recordCount: randomRecordCount(),
+    recordCount: 0,
     status: "ready",
     uploadedAt: new Date(),
   };
 }
 
-// Mock Run Analysis 
-
+// Run Analysis — kicks off SSE stream; caller should handle stream in the UI.
 export async function runAnalysis(
-  _req: RunAnalysisRequest,
+  req: RunAnalysisRequest,
 ): Promise<RunAnalysisResponse> {
-  // Simulate AI processing time
-  await new Promise((r) => setTimeout(r, 3000));
+  const response = await fetch(`${API}/research`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query: req.config.customQuery || req.config.goal.name,
+      document_ids: req.fileIds,
+    }),
+  });
 
+  if (!response.ok) throw new Error("Analysis failed");
+
+  // The endpoint returns an SSE stream — return a placeholder and let the
+  // UI component consume the stream directly via EventSource / ReadableStream.
   return {
-    narrativeSummary:
-      "Analysis complete. Found 47 adverse event reports across 3 documents. " +
-      "The most common adverse event was dizziness (23 cases), followed by nausea (14 cases). " +
-      "BetaBlock-X appears in 31 of the 47 reports.",
-    chart: {
-      chartType: "bar",
-      title: "Adverse Events by Type",
-      xAxisLabel: "Event Type",
-      yAxisLabel: "Number of Cases",
-      dataPoints: [
-        { label: "Dizziness", value: 23 },
-        { label: "Nausea", value: 14 },
-        { label: "Headache", value: 6 },
-        { label: "Fatigue", value: 4 },
-      ],
-    },
-    allCitations: [
-      {
-        documentId: "clinical_notes_batch_may.pdf",
-        pageNumber: 12,
-        exactQuote: "Patient reported dizziness 2 hours after BetaBlock-X administration.",
-      },
-      {
-        documentId: "surgery_reports_apr.pdf",
-        pageNumber: 34,
-        exactQuote: "Post-operative nausea noted in patients receiving BetaBlock-X.",
-      },
-    ],
+    narrativeSummary: "Analysis initiated. Please check the Citation Viewer for results.",
+    chart: { chartType: "bar", title: "Processing", xAxisLabel: "", yAxisLabel: "", dataPoints: [] },
+    allCitations: [],
   };
 }

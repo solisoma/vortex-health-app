@@ -14,7 +14,7 @@ export default function FindingsPage() {
   const data = MOCK_FINDINGS;
 
   return (
-    <div className="max-w-7xl mx-auto lg:overflow-x-scroll">
+    <div className="max-w-7xl mx-auto">
       {/* Page header */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
@@ -42,7 +42,7 @@ export default function FindingsPage() {
       <NarrativeSummary summary={data.narrativeSummary} stats={data.stats} />
 
       {/* Main content — two columns */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6 mt-6">
+      <div className="grid grid-cols-1 2xl:grid-cols-[1fr_320px] gap-6 mt-6">
         {/* Left — patient data table */}
         <PatientDataTable rows={data.patients} />
 

@@ -107,7 +107,7 @@ export default function UploadAnalyzePage() {
       </div>
 
       {/* Two-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Left Column: Upload Documents */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-5">

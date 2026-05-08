@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { 
   Search, 
   Bell, 
@@ -19,27 +19,93 @@ import {
   TrendingUp,
   PieChart,
   UserPlus,
-  Users
+  Users,
+  Loader2,
+  CheckCircle2
 } from "lucide-react";
 import clsx from "clsx";
+import Link from "next/link";
 
-const PATIENTS = [
-  { id: "D772", age: 51, gender: "Male", symptoms: "Nausea, Headache", medication: "BetaBlock-X", onset: "May 09, 2025", severity: "Moderate", source: "Note" },
-  { id: "C315", age: 38, gender: "Female", symptoms: "Nausea", medication: "BetaBlock-X", onset: "May 11, 2025", severity: "Mild", source: "Note" },
-  { id: "E901", age: 29, gender: "Female", symptoms: "Dizziness", medication: "BetaBlock-X", onset: "May 12, 2025", severity: "Mild", source: "Note" },
-  { id: "G110", age: 54, gender: "Female", symptoms: "Dizziness, Fatigue", medication: "BetaBlock-X", onset: "May 10, 2025", severity: "Moderate", source: "Note" },
-  { id: "J890", age: 60, gender: "Male", symptoms: "Dizziness", medication: "BetaBlock-X", onset: "May 11, 2025", severity: "Mild", source: "Note" },
-];
+const API = "http://localhost:8000";
 
 export default function CohortBuilderPage() {
   const [step, setStep] = useState(1);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [selectedSession, setSelectedSession] = useState<number | null>(null);
+  const [schema, setSchema] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  
+  // Criteria State
+  const [filters, setFilters] = useState<any[]>([
+    { id: 1, field: "Finding", operator: "contains", value: "Nausea" }
+  ]);
+  const [results, setResults] = useState<any[]>([]);
+  const [totalMatches, setTotalMatches] = useState(0);
+
+  // Load history
+  useEffect(() => {
+    fetch(`${API}/history/research`)
+      .then(r => r.json())
+      .then(data => {
+        const sess = Array.isArray(data) ? data : [];
+        setSessions(sess);
+        if (sess.length > 0) setSelectedSession(sess[0].id);
+      })
+      .catch(() => setSessions([]));
+  }, []);
+
+  // Load schema
+  useEffect(() => {
+    if (!selectedSession) return;
+    fetch(`${API}/research/${selectedSession}/schema`)
+      .then(r => r.json())
+      .then(data => setSchema(Array.isArray(data) ? data : []))
+      .catch(() => setSchema([]));
+  }, [selectedSession]);
+
+  // Preview Cohort
+  const updatePreview = useCallback(() => {
+    if (!selectedSession) return;
+    const filterCriteria = filters.reduce((acc, f) => {
+       if (f.field && f.value) acc[f.field] = f.value;
+       return acc;
+    }, {});
+
+    fetch(`${API}/cohorts/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ research_session_id: selectedSession, filter_criteria: filterCriteria })
+    })
+    .then(r => r.json())
+    .then(data => {
+      setTotalMatches(data.total_matches || 0);
+      setResults(data.sample || []);
+    })
+    .catch(err => {
+      console.error("Preview error:", err);
+      setResults([]);
+    });
+  }, [selectedSession, filters]);
+
+  useEffect(() => { updatePreview(); }, [updatePreview]);
 
   return (
     <div className="flex flex-col gap-6 max-w-[1600px] mx-auto animate-in fade-in duration-500">
       {/* Top Header Actions */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[28px] font-bold text-[#0F172A] tracking-tight">Cohort Builder</h1>
+          <div className="flex items-center gap-4">
+            <h1 className="text-[28px] font-bold text-[#0F172A] tracking-tight">Cohort Builder</h1>
+            <select 
+              value={selectedSession || ""}
+              onChange={(e) => setSelectedSession(Number(e.target.value))}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold outline-none h-fit mt-1"
+            >
+              {sessions.map(s => (
+                <option key={s.id} value={s.id}>{s.query_text.substring(0, 40)}...</option>
+              ))}
+            </select>
+          </div>
           <p className="text-sm text-slate-500 mt-1">Build and export patient cohorts for research studies</p>
         </div>
         <div className="flex items-center gap-3">
@@ -55,8 +121,9 @@ export default function CohortBuilderPage() {
         </div>
       </div>
 
-      {/* Stepper */}
+      {/* ... Stepper ... */}
       <div className="flex items-center gap-8 mb-2">
+        {/* (Keeping existing stepper code) */}
         <div className="flex items-center gap-3 group cursor-pointer">
           <div className="w-6 h-6 rounded-full bg-[#1565C0] text-white text-[11px] font-bold flex items-center justify-center">1</div>
           <span className="text-xs font-bold text-[#1565C0]">Define Criteria</span>
@@ -74,10 +141,10 @@ export default function CohortBuilderPage() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 2xl:grid-cols-12 gap-6">
         
         {/* Left Column: Criteria & Table */}
-        <div className="xl:col-span-8 flex flex-col gap-6">
+        <div className="2xl:col-span-8 flex flex-col gap-6">
           
           {/* Criteria Builder Section */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
@@ -86,7 +153,6 @@ export default function CohortBuilderPage() {
                 <h2 className="text-[15px] font-bold text-slate-800">Define Your Cohort</h2>
                 <p className="text-xs text-slate-500 mt-1">Set inclusion and exclusion criteria to find eligible patients.</p>
               </div>
-
             </div>
 
             <div className="p-5 flex flex-col gap-8">
@@ -98,17 +164,54 @@ export default function CohortBuilderPage() {
                   <span className="text-xs text-slate-400 ml-2">All conditions must be met (AND)</span>
                 </div>
                 <div className="flex flex-col gap-3">
-                  <CriterionRow type="Age" operator="Between" values={["18", "65"]} />
-                  <CriterionRow type="Medication" operator="Includes" values={["BetaBlock-X"]} isChip />
-                  <CriterionRow type="Symptoms" operator="Includes Any" values={["Dizziness", "Nausea", "Headache"]} isChip />
-                  <CriterionRow type="Onset Date" operator="Within" values={["Last", "30", "Days"]} />
-                  <button className="flex items-center gap-2 text-[#1565C0] text-xs font-bold hover:text-blue-800 transition-colors mt-2 ml-1 w-fit">
-                    <Plus size={14} /> Add Inclusion Criteria
+                  {filters.map((f, i) => (
+                    <div key={f.id} className="flex items-center gap-3 group bg-slate-50/50 p-2 rounded-xl border border-slate-100 transition-all hover:bg-white hover:shadow-sm">
+                      <select 
+                        value={f.field}
+                        onChange={(e) => {
+                          const nf = [...filters];
+                          nf[i].field = e.target.value;
+                          setFilters(nf);
+                        }}
+                        className="w-40 h-10 bg-white border border-slate-200 rounded-lg px-4 text-xs font-bold outline-none focus:border-[#1565C0] transition-all"
+                      >
+                        <option value="">Select Field</option>
+                        {schema.map(s => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                      <select className="w-32 h-10 bg-white border border-slate-200 rounded-lg px-4 text-xs font-bold outline-none focus:border-[#1565C0] transition-all">
+                        <option>contains</option>
+                        <option>equals</option>
+                        <option>exists</option>
+                      </select>
+                      <input 
+                        type="text" 
+                        value={f.value}
+                        onChange={(e) => {
+                          const nf = [...filters];
+                          nf[i].value = e.target.value;
+                          setFilters(nf);
+                        }}
+                        className="flex-1 h-10 bg-white border border-slate-200 rounded-lg px-4 text-xs font-bold outline-none focus:border-[#1565C0] transition-all"
+                        placeholder="Criteria value..."
+                      />
+                      <button 
+                        onClick={() => setFilters(filters.filter((_, idx) => idx !== i))}
+                        className="p-2 text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ))}
+                  <button 
+                    onClick={() => setFilters([...filters, { id: Date.now(), field: "", value: "" }])}
+                    className="flex items-center gap-2 text-[#1565C0] text-xs font-bold hover:text-blue-800 transition-colors mt-2 ml-1 w-fit"
+                  >
+                    <Plus size={14} /> Add Inclusion Criterion
                   </button>
                 </div>
               </div>
 
-              {/* Exclusion Group */}
+              {/* Exclusion Criteria */}
               <div>
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-2.5 h-2.5 rounded-full bg-[#EF4444]" />
@@ -127,68 +230,48 @@ export default function CohortBuilderPage() {
           </div>
 
           {/* Data Table Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <h2 className="text-[15px] font-bold text-slate-800">Matching Patients (184)</h2>
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/30">
               <div className="flex items-center gap-3">
-                <div className="relative w-full md:w-64">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input 
-                    type="text" 
-                    placeholder="Search patients..."
-                    className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-[#1565C0]/20 focus:border-[#1565C0] transition-all"
-                  />
+                <h2 className="text-[15px] font-bold text-slate-800">Preview Results</h2>
+                <div className="px-2 py-0.5 bg-blue-50 text-[#1565C0] rounded text-[10px] font-black">{totalMatches} Patients Found</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                  <input type="text" placeholder="Search results..." className="h-9 w-64 bg-white border border-slate-200 rounded-lg pl-9 pr-4 text-xs font-medium outline-none focus:border-[#1565C0] transition-all shadow-sm" />
                 </div>
-                <button className="px-3 py-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 transition-all text-slate-600 flex items-center gap-2 text-xs font-medium">
-                  <Filter size={14} /> Filters
-                </button>
-                <button className="p-1.5 hover:bg-slate-50 text-slate-500 rounded-lg border border-transparent hover:border-slate-200 transition-all">
-                  <MoreVertical size={16} />
-                </button>
+                <button className="w-9 h-9 flex items-center justify-center bg-white border border-slate-200 rounded-lg text-slate-400 hover:text-slate-600 shadow-sm"><Filter size={16} /></button>
               </div>
             </div>
 
-            <div className="overflow-x-auto no-scrollbar">
-              <table className="w-full text-left border-collapse min-w-[800px]">
-                <thead className="bg-[#F8FAFC] text-slate-500 text-[11px] font-medium border-b border-slate-200">
-                  <tr>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100">
                     <th className="px-4 py-3 w-12 text-center">
                       <input type="checkbox" className="rounded border-slate-300 text-[#1565C0] focus:ring-[#1565C0] cursor-pointer" />
                     </th>
                     <th className="px-4 py-3">Patient ID</th>
-                    <th className="px-4 py-3">Age</th>
-                    <th className="px-4 py-3">Gender</th>
-                    <th className="px-4 py-3">Key Symptoms</th>
-                    <th className="px-4 py-3">Medication</th>
-                    <th className="px-4 py-3">Onset Date</th>
-                    <th className="px-4 py-3">Severity</th>
-                    <th className="px-4 py-3">Data Source</th>
+                    <th className="px-4 py-3">Clinical Data Preview</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-[12px] text-slate-700 font-medium">
-                  {PATIENTS.map((p, idx) => (
-                    <tr key={p.id} className="hover:bg-slate-50 transition-colors group cursor-pointer">
+                  {results.map((r) => (
+                    <tr key={r.id} className="hover:bg-slate-50 transition-colors group cursor-pointer">
                       <td className="px-4 py-3 text-center">
                         <input type="checkbox" className="rounded border-slate-300 text-[#1565C0] focus:ring-[#1565C0] cursor-pointer" />
                       </td>
-                      <td className="px-4 py-3 text-slate-800">{p.id}</td>
-                      <td className="px-4 py-3">{p.age}</td>
-                      <td className="px-4 py-3">{p.gender}</td>
-                      <td className="px-4 py-3 text-slate-500 truncate max-w-[150px]">{p.symptoms}</td>
-                      <td className="px-4 py-3 text-slate-500">{p.medication}</td>
-                      <td className="px-4 py-3 text-slate-500">{p.onset}</td>
+                      <td className="px-4 py-3 text-slate-800">{r.label || `P-${r.id}`}</td>
                       <td className="px-4 py-3">
-                        <span className={clsx(
-                          "px-2.5 py-1 rounded-md text-[10px] font-bold",
-                          p.severity === "High" ? "bg-red-50 text-red-600" : 
-                          p.severity === "Moderate" ? "bg-orange-50 text-orange-600" : "bg-emerald-50 text-emerald-600"
-                        )}>
-                          {p.severity}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <FileText size={16} className="text-slate-400" />
+                        <div className="flex flex-wrap gap-2">
+                           {Object.entries(r.data || {}).slice(0, 4).map(([k, v]) => (
+                             <div key={k} className="px-2 py-1 bg-slate-50 border border-slate-100 rounded text-[10px] font-bold">
+                               <span className="text-slate-400 mr-1 uppercase">{k}:</span> {String(v)}
+                             </div>
+                           ))}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -203,26 +286,13 @@ export default function CohortBuilderPage() {
             </div>
 
             <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-white">
-              <span className="text-[11px] text-slate-500">Showing 1 to 10 of 184 results</span>
-              <div className="flex items-center gap-2">
-                <button className="p-1.5 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-30"><ChevronLeft size={14} /></button>
-                <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5, "...", 19].map((n, i) => (
-                    <button key={i} className={clsx("w-8 h-8 rounded-lg text-[11px] font-bold transition-all", n === 1 ? "bg-[#1565C0] text-white shadow-md shadow-blue-200" : "text-slate-500 hover:bg-slate-50")}>{n}</button>
-                  ))}
-                </div>
-                <button className="p-1.5 border border-slate-200 rounded-lg hover:bg-slate-50"><ChevronRight size={14} /></button>
-                <div className="ml-4 flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-                  <span className="text-[11px] text-slate-600 font-medium">10 / page</span>
-                  <ChevronDown size={14} className="text-slate-400" />
-                </div>
-              </div>
+              <span className="text-[11px] text-slate-500">Showing 1 to {results.length} of {totalMatches} results</span>
             </div>
           </div>
         </div>
 
         {/* Right Column: Summaries */}
-        <div className="xl:col-span-4 flex flex-col gap-6">
+        <div className="2xl:col-span-4 flex flex-col gap-6">
           
           {/* Cohort Summary Card */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
@@ -232,7 +302,7 @@ export default function CohortBuilderPage() {
             </div>
             
             <div className="flex items-end gap-3 mb-2">
-              <span className="text-4xl font-black text-slate-800">184</span>
+              <span className="text-4xl font-black text-slate-800">{totalMatches}</span>
               <span className="text-xs text-slate-500 mb-1.5">Patients Match Criteria</span>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-bold text-[#10B981] mb-6">

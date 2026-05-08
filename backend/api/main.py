@@ -4,7 +4,7 @@ import uvicorn
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 
-from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form
+from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, Form, Query
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from db.session import SessionLocal, init_db
+from db.models import DocumentTree
+from pipeline.utils.storage.storage_manager import StorageManager
 
 # Import Services
 from api.services.document_service import DocumentService
@@ -65,8 +67,11 @@ class IngestResponse(BaseModel):
     document_id: str
     message: str
 
-class QueryRequest(BaseModel):
-    query: str
+class ResearchRequest(BaseModel):
+    query: Optional[str] = None
+    custom_query: Optional[str] = None
+    search_type: str = "deep_research"
+    interval: Optional[str] = "last_month"
     document_ids: List[str]
 
 class DiagnoseRequest(BaseModel):
@@ -78,6 +83,10 @@ class DiagnoseRequest(BaseModel):
 class CreateCohortRequest(BaseModel):
     name: str
     description: Optional[str] = None
+    research_session_id: int
+    filter_criteria: Dict[str, Any]
+
+class CohortPreviewRequest(BaseModel):
     research_session_id: int
     filter_criteria: Dict[str, Any]
 
@@ -118,6 +127,114 @@ def list_documents(db: Session = Depends(get_db)):
         for row in rows
     ]
 
+@app.get("/documents/{document_id}/metadata", tags=["Documents"])
+def get_document_metadata(document_id: str, db: Session = Depends(get_db)):
+    """
+    Metadata for a stored document: page estimate, chunk count, timestamps.
+    Used by Citation Viewer document preview toolbar.
+    """
+    doc = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    chunks = (doc.tree_data or {}).get("chunks", [])
+    return {
+        "document_id": doc.document_id,
+        "file_name": doc.file_name,
+        "estimated_pages": max(1, len(chunks) // 3) if chunks else 1,
+        "total_chunks": len(chunks),
+        "created_at": doc.created_at.isoformat() if doc.created_at else None,
+        "updated_at": doc.updated_at.isoformat() if doc.updated_at else None,
+    }
+
+@app.get("/documents/{document_id}/content", tags=["Documents"])
+def get_document_content(document_id: str, db: Session = Depends(get_db)):
+    """Reconstructed full text from the tree data."""
+    tree = StorageManager.load_document_tree(document_id)
+    if not tree:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    # Simple recursive text joining
+    def _join(node):
+        text = node.get("content") or node.get("summary", "")
+        for child in node.get("children", []):
+            text += "\n\n" + _join(child)
+        return text
+    
+    return {"document_id": document_id, "content": _join(tree)}
+
+@app.get("/documents/{document_id}/raw", tags=["Documents"])
+def get_document_raw(document_id: str, db: Session = Depends(get_db)):
+    """Serve the original file (PDF/Docx) stream."""
+    doc = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+    if not doc or not doc.file_path or not os.path.exists(doc.file_path):
+        raise HTTPException(status_code=404, detail="Original file not found")
+    return StreamingResponse(
+        open(doc.file_path, "rb"),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f"inline; filename={doc.file_name}"}
+    )
+
+@app.post("/documents/ingest", tags=["Documents"])
+def ingest_document_alias(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    """
+    Alias for /ingest used by the frontend upload flow.
+    Accepts a file upload and returns {document_id, file_name, status}.
+    """
+    import uuid
+    import shutil
+    import time
+
+    document_id = str(uuid.uuid4())
+    raw_filename = file.filename or ""
+    filename = os.path.basename(raw_filename) or f"upload_{int(time.time())}.dat"
+
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.dirname(os.path.dirname(current_dir))
+    storage_dir = os.path.join(backend_dir, "storage")
+    os.makedirs(storage_dir, exist_ok=True)
+    perm_path = os.path.join(storage_dir, filename)
+
+    with open(perm_path, "wb") as buf:
+        shutil.copyfileobj(file.file, buf)
+
+    try:
+        from pipeline.ingestor import Ingestor
+        from pipeline.utils.core.helper_fns import serialize_branch
+
+        gen = Ingestor.process_file(document_id=document_id, file_path=perm_path)
+        master_branch = None
+        while True:
+            try:
+                next(gen)
+            except StopIteration as e:
+                master_branch = e.value
+                break
+
+        if master_branch:
+            StorageManager.save_document_tree(
+                document_id=document_id,
+                tree_data=serialize_branch(master_branch),
+                file_name=filename,
+                file_path=perm_path
+            )
+    except Exception as e:
+        if os.path.exists(perm_path):
+            os.remove(perm_path)
+        raise HTTPException(status_code=500, detail=str(e))
+
+    return {"document_id": document_id, "file_name": filename, "status": "ingested"}
+
+@app.get("/documents/{document_id}/view", tags=["Documents"])
+def view_document(document_id: str, db: Session = Depends(get_db)):
+    """
+    Serves the document or a viewer page.
+    """
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(content=f"<html><body style='font-family: sans-serif; padding: 2rem;'><h1>Vortex Health — Document Viewer</h1><p>Document ID: {document_id}</p><hr/><p>This would typically render the original PDF file for medical review.</p></body></html>")
+
 @app.post("/ingest", tags=["Documents"])
 def ingest_document(document_id: str = Form(...), file: UploadFile = File(...)):
     """
@@ -134,21 +251,53 @@ def ingest_document(document_id: str = Form(...), file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/query", tags=["Research"])
-def query_documents(request: QueryRequest, db: Session = Depends(get_db)):
+@app.post("/research", tags=["Research"])
+def research_documents(request: ResearchRequest, db: Session = Depends(get_db)):
     """
     Runs the agentic RAG pipeline. Returns a stream of SSE events:
-    - type: 'thought' (AI reasoning)
-    - type: 'action' (Tool usage)
-    - type: 'result' (Final ResearchResponse)
+    - type: 'status' (AI reasoning/logs)
+    - type: 'data' (Final ResearchResponse)
+    - type: 'done' (Completion signal)
     """
+    query = request.custom_query or request.query
+    if not query:
+        raise HTTPException(status_code=400, detail="Query is required")
+        
     try:
         return StreamingResponse(
-            ResearchService.run_query(db, request.query, request.document_ids),
+            ResearchService.run_query(db, query, request.document_ids),
             media_type="text/event-stream"
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/research/{session_id}", tags=["Research"])
+def get_research_session(session_id: int, db: Session = Depends(get_db)):
+    session = ResearchService.get_session(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session
+
+@app.get("/research/{session_id}/findings", tags=["Research"])
+def get_research_findings(
+    session_id: int,
+    page: int = 1,
+    page_size: int = 1,
+    db: Session = Depends(get_db)
+):
+    """Paginated finding + citation for carousel navigation (page_size=1 per finding)."""
+    result = ResearchService.get_findings(db, session_id, page=page, page_size=page_size)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return result
+
+@app.get("/research/{session_id}/schema", tags=["Research"])
+def get_research_schema(session_id: int, db: Session = Depends(get_db)):
+    """Available field keys for Cohort Builder filter dropdowns."""
+    result = ResearchService.get_schema(db, session_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return result
 
 @app.post("/diagnose", tags=["Diagnosis"])
 def diagnose(request: DiagnoseRequest, db: Session = Depends(get_db)):
@@ -178,6 +327,19 @@ def create_cohort(request: CreateCohortRequest, db: Session = Depends(get_db)):
         research_session_id=cohort.research_session_id, created_at=cohort.created_at
     )
 
+@app.post("/cohorts/preview", tags=["Cohorts"])
+def preview_cohort(request: CohortPreviewRequest, db: Session = Depends(get_db)):
+    """
+    Preview result count + sample rows for given filters WITHOUT saving.
+    Used by Cohort Builder to show live match count.
+    """
+    rows = CohortService.apply_filters(db, request.research_session_id, request.filter_criteria)
+    sample = rows[:5]
+    return {
+        "total_matches": len(rows),
+        "sample": [{"id": r.id, "label": r.label, "data": r.data} for r in sample],
+    }
+
 @app.get("/cohorts", response_model=List[CohortSummary], tags=["Cohorts"])
 def list_cohorts(db: Session = Depends(get_db)):
     rows = CohortService.list_cohorts(db)
@@ -188,12 +350,135 @@ def list_cohorts(db: Session = Depends(get_db)):
         ) for r in rows
     ]
 
+@app.get("/cohorts/{cohort_id}/summary", tags=["Cohorts"])
+def get_cohort_agg_summary(cohort_id: int, db: Session = Depends(get_db)):
+    """
+    Aggregated stats for a saved cohort: gender split, avg age, age distribution.
+    Used by Cohort Builder right panel summary.
+    """
+    result = CohortService.get_cohort_summary(db, cohort_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Cohort not found")
+    return result
+
 @app.get("/cohorts/{cohort_id}/data", tags=["Cohorts"])
-def get_cohort_data(cohort_id: int, db: Session = Depends(get_db)):
-    rows = CohortService.get_cohort_data(db, cohort_id)
+def get_cohort_data(
+    cohort_id: int,
+    page: int = 1,
+    page_size: int = 10,
+    search: str = "",
+    sort_by: str = "id",
+    sort_order: str = "asc",
+    db: Session = Depends(get_db)
+):
+    """Paginated + searchable + sortable cohort patient rows."""
+    rows, total = CohortService.get_cohort_data(
+        db, cohort_id, page=page, page_size=page_size, 
+        search=search, sort_by=sort_by, sort_order=sort_order
+    )
     if rows is None:
         raise HTTPException(status_code=404, detail="Cohort not found")
-    return [{"id": r.id, "label": r.label, "data": r.data} for r in rows]
+    
+    return {
+        "cohort_id": cohort_id,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": max(1, (total + page_size - 1) // page_size),
+        "rows": [{"id": r.id, "label": r.label, "data": r.data} for r in rows],
+    }
+
+@app.get("/cohorts/{cohort_id}/export", tags=["Cohorts"])
+def export_cohort(cohort_id: int, format: str = "csv", db: Session = Depends(get_db)):
+    """
+    Server-side CSV, JSON, Excel, or PDF export of cohort patient rows.
+    """
+    import csv
+    import io
+    import json as _json
+    import pandas as pd
+    from fpdf import FPDF
+
+    rows, _ = CohortService.get_cohort_data(db, cohort_id, page_size=999999)
+    if rows is None:
+        raise HTTPException(status_code=404, detail="Cohort not found")
+    
+    # Prepare flat data for export
+    export_data = []
+    all_keys: set = set()
+    for r in rows:
+        row_dict = {"id": r.id, "label": r.label}
+        if r.data:
+            row_dict.update(r.data)
+            all_keys.update(r.data.keys())
+        export_data.append(row_dict)
+    
+    filename_base = f"cohort_{cohort_id}"
+
+    if format == "json":
+        content = _json.dumps(export_data, indent=2)
+        return StreamingResponse(
+            io.BytesIO(content.encode()),
+            media_type="application/json",
+            headers={"Content-Disposition": f"attachment; filename={filename_base}.json"}
+        )
+    
+    elif format == "excel":
+        output = io.BytesIO()
+        df = pd.DataFrame(export_data)
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            df.to_excel(writer, index=False, sheet_name='Cohort Data')
+        output.seek(0)
+        return StreamingResponse(
+            output,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename={filename_base}.xlsx"}
+        )
+
+    elif format == "pdf":
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Arial", "B", 16)
+        pdf.cell(0, 10, f"Cohort Export - ID: {cohort_id}", ln=True, align='C')
+        pdf.ln(10)
+        
+        pdf.set_font("Arial", size=10)
+        # Table Header
+        headers = ["ID", "Label"] + sorted(list(all_keys))
+        # Simple table implementation (might need truncation if too many columns)
+        col_width = pdf.epw / min(len(headers), 5) # limit columns in PDF for readability
+        
+        pdf.set_font("Arial", "B", 8)
+        for h in headers[:5]:
+            pdf.cell(col_width, 10, str(h).capitalize(), border=1)
+        pdf.ln()
+        
+        pdf.set_font("Arial", size=8)
+        for row in export_data:
+            for h in headers[:5]:
+                pdf.cell(col_width, 10, str(row.get(h, "")), border=1)
+            pdf.ln()
+            
+        output = io.BytesIO(pdf.output())
+        return StreamingResponse(
+            output,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename={filename_base}.pdf"}
+        )
+
+    # Default CSV
+    output = io.StringIO()
+    if export_data:
+        fieldnames = ["id", "label"] + sorted(list(all_keys))
+        writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(export_data)
+    
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode()),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename_base}.csv"}
+    )
 
 @app.get("/history/research", response_model=List[ResearchHistoryItem], tags=["History"])
 def get_research_history(db: Session = Depends(get_db)):
