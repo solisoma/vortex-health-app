@@ -18,7 +18,6 @@ const TYPE_COLORS: Record<string, string> = {
   PDF: "bg-file-pdf",
   DOCX: "bg-file-docx",
   TXT: "bg-file-txt",
-  CSV: "bg-file-csv",
 };
 
 const TYPE_ICONS: Record<string, string> = {
@@ -38,7 +37,7 @@ export default function FileList({ files, onRemove, onClearAll }: FileListProps)
   if (files.length === 0) return null;
 
   return (
-    <div className="mt-5">
+    <div className="my-5">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-semibold text-text-body">
