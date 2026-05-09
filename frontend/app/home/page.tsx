@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { NavHeader, BottomNav } from "../components/AppHeader";
+import DocumentSelector from "../components/upload/DocumentSelector";
 
 const QUICK_SYMPTOMS = [
   "Fever",
@@ -39,7 +40,10 @@ const RECENT = [
 export default function HomePage() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const [patientName, setPatientName] = useState("");
   const [symptomInput, setSymptomInput] = useState("");
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
+  const [docsOpen, setDocsOpen] = useState(false);
 
   const getSymptoms = () =>
     symptomInput
@@ -59,12 +63,14 @@ export default function HomePage() {
   };
 
   const handleAnalyze = () => {
-    if (symptomInput.trim()) {
-      // Store symptoms for next page
+    if (symptomInput.trim() && patientName.trim()) {
+      // Store data for next page
       if (typeof window !== "undefined") {
+        sessionStorage.setItem("patientName", patientName.trim());
         sessionStorage.setItem("symptoms", symptomInput.trim());
+        sessionStorage.setItem("selectedDocIds", JSON.stringify(selectedDocIds));
       }
-      router.push("/assessment");
+      router.push("/home/results");
     }
   };
 
@@ -81,6 +87,33 @@ export default function HomePage() {
           <p className="text-sm text-text-label mt-1">
             Describe patient symptoms to begin AI-powered analysis
           </p>
+        </div>
+
+        {/* Patient name input */}
+        <div className="bg-surface rounded-2xl mb-6 border border-border shadow-sm focus-within:ring-2 focus-within:ring-nav-blue/30 focus-within:border-nav-blue/40 transition-all duration-200">
+          <div className="flex items-center gap-2 px-4 py-3">
+            <svg
+              className="w-5 h-5 text-text-icon shrink-0"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+              />
+            </svg>
+            <input
+              id="patient-name-input"
+              type="text"
+              value={patientName}
+              onChange={(e) => setPatientName(e.target.value)}
+              placeholder="Patient name"
+              className="flex-1 bg-transparent outline-none text-text-body placeholder:text-text-label text-sm"
+            />
+          </div>
         </div>
 
         {/* Symptom input */}
@@ -116,7 +149,7 @@ export default function HomePage() {
             </button>
             <button
               aria-label="Camera / Image Analysis"
-              onClick={() => router.push("/image-analysis")}
+              onClick={() => router.push("/home/image-analysis")}
               className="p-2 rounded-xl text-text-icon hover:text-nav-blue hover:bg-page-bg transition-colors"
             >
               <svg
@@ -197,7 +230,7 @@ export default function HomePage() {
               <div className="flex-1 h-px bg-border w-8" />
             </div>
             <button
-              onClick={() => router.push("/records")}
+              onClick={() => router.push("/home/records")}
               className="text-xs text-nav-blue font-medium hover:underline"
             >
               View All
@@ -234,12 +267,69 @@ export default function HomePage() {
 
         <div className="flex-1" />
 
+        {/* Attach Documents — collapsible selector */}
+        <div className="mt-6 bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+          <button
+            onClick={() => setDocsOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-4 py-3.5 text-left"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-nav-blue/10 flex items-center justify-center text-base shrink-0">
+                📁
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-primary">
+                  Attach Patient Documents
+                  {selectedDocIds.length > 0 && (
+                    <span className="ml-2 text-xs font-bold text-nav-blue bg-nav-blue/10 px-2 py-0.5 rounded-full">
+                      {selectedDocIds.length} selected
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-text-label">
+                  Select uploaded documents to include in AI analysis
+                </p>
+              </div>
+            </div>
+            <svg
+              className={`w-4 h-4 text-text-label transition-transform duration-300 ${
+                docsOpen ? "rotate-180" : ""
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+          <div
+            className={`overflow-hidden transition-all duration-300 ${
+              docsOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
+            }`}
+          >
+            <div className="px-4 pb-4 border-t border-border">
+              <div className="mt-3">
+                <DocumentSelector
+                  selectedIds={selectedDocIds}
+                  onSelectionChange={setSelectedDocIds}
+                  uploadPath="/home/documents"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Analyze CTA */}
-        <div className="mt-8">
+        <div className="mt-5">
           <button
             id="analyze-btn"
             onClick={handleAnalyze}
-            disabled={!symptomInput.trim()}
+            disabled={!symptomInput.trim() || !patientName.trim()}
             className="w-full bg-btn-blue text-white font-semibold py-4 rounded-2xl shadow-md
               hover:bg-nav-blue active:scale-[0.98] transition-all duration-200 text-base
               disabled:opacity-40 disabled:cursor-not-allowed"

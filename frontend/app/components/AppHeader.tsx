@@ -44,9 +44,9 @@ export function NavHeader({ onNavigate }: NavHeaderProps) {
         <div className="border-t border-white/10 px-4 pb-4 pt-2 flex flex-col gap-1 max-w-2xl mx-auto">
           {[
             { label: "🏠  Home", path: "/home" },
-            { label: "📋  Patient Records", path: "/records" },
-            { label: "🔬  Image Analysis", path: "/image-analysis" },
-            // { label: "⚙️  Settings", path: "/home" },
+            { label: "📁  Patient Documents", path: "/home/documents" },
+            { label: "📋  Patient Records", path: "/home/records" },
+            { label: "🔬  Image Analysis", path: "/home/image-analysis" },
           ].map(item => (
             <button key={item.label} onClick={() => nav(item.path)}
               className="text-left px-4 py-3 rounded-xl text-sm hover:bg-white/10 transition-colors">
@@ -81,14 +81,15 @@ export function BackHeader({ title, showStatus = true }: { title: string; showSt
   );
 }
 
-export function BottomNav({ active }: { active: "home" | "records" }) {
+export function BottomNav({ active }: { active: "home" | "documents" | "records" }) {
   const router = useRouter();
   return (
     <nav className="fixed bottom-0 inset-x-0 bg-surface border-t border-border z-40">
       <div className="flex max-w-2xl mx-auto">
         {[
           { id: "home", label: "Home", icon: "🏠", path: "/home" },
-          { id: "records", label: "Records", icon: "📋", path: "/records" },
+          { id: "documents", label: "Documents", icon: "📁", path: "/home/documents" },
+          { id: "records", label: "Records", icon: "📋", path: "/home/records" },
         ].map(tab => (
           <button key={tab.id} onClick={() => router.push(tab.path)}
             className={`flex-1 py-3 flex flex-col items-center gap-0.5 text-xs font-medium transition-colors relative ${active === tab.id ? "text-nav-blue" : "text-text-label"}`}>
