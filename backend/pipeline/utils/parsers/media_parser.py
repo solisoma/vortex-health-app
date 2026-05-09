@@ -21,7 +21,7 @@ class StatefulMediaParser(BaseStatefulParser):
 
         # If it's a video, extract audio using moviepy
         if self.file_path.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
-            from moviepy.editor import VideoFileClip
+            from moviepy import VideoFileClip
             print(f"Extracting audio from video: {self.file_path}")
             video = VideoFileClip(self.file_path)
             audio_path = f"{self.document_id}_extracted.mp3"
