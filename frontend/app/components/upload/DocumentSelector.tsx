@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { API_BASE_URL } from "../../lib/api";
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+//  Types 
 
 interface DocumentSummary {
   document_id: string;
@@ -16,9 +16,11 @@ interface DocumentSelectorProps {
   selectedIds: string[];
   onSelectionChange: (ids: string[]) => void;
   disabled?: boolean;
+  /** Path the empty-state link navigates to for uploading documents */
+  uploadPath?: string;
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// Helpers 
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -46,12 +48,13 @@ const TYPE_ICONS: Record<string, string> = {
   csv: "📊",
 };
 
-// ── Component ─────────────────────────────────────────────────────────────────
+// Component─
 
 export default function DocumentSelector({
   selectedIds,
   onSelectionChange,
   disabled = false,
+  uploadPath = "/research/documents",
 }: DocumentSelectorProps) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,7 +98,7 @@ export default function DocumentSelector({
     onSelectionChange([]);
   };
 
-  // ── Loading ─────────────────────────────────────────────────────────────────
+  // Loading─
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-10">
@@ -107,7 +110,7 @@ export default function DocumentSelector({
     );
   }
 
-  // ── Error ───────────────────────────────────────────────────────────────────
+  // Error─
   if (error) {
     return (
       <div className="flex items-center gap-3 bg-severe-bg rounded-xl px-4 py-3">
@@ -129,7 +132,7 @@ export default function DocumentSelector({
     );
   }
 
-  // ── Empty State ─────────────────────────────────────────────────────────────
+  // Empty State─
   if (documents.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -155,7 +158,7 @@ export default function DocumentSelector({
           Upload documents first before running analysis.
         </p>
         <Link
-          href="/research/documents"
+          href={uploadPath}
           className="px-5 py-2 rounded-lg bg-primary text-white text-sm font-semibold
             hover:bg-nav-blue transition-colors shadow-sm"
         >
@@ -165,7 +168,7 @@ export default function DocumentSelector({
     );
   }
 
-  // ── Document List ───────────────────────────────────────────────────────────
+  // Document List─
   return (
     <div>
       {/* Header with select/clear all */}

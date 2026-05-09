@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BackHeader } from "../components/AppHeader";
+import { BackHeader } from "../../components/AppHeader";
 
 const CONDITIONS = [
   {

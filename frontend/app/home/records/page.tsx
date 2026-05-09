@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { NavHeader, BottomNav } from "../components/AppHeader";
+import { NavHeader, BottomNav } from "../../components/AppHeader";
 
 const RECORDS = [
   {
@@ -75,7 +75,7 @@ export default function RecordsPage() {
           {RECORDS.map(r => (
             <button
               key={r.id}
-              onClick={() => router.push(r.type === "image" ? "/image-analysis" : "/results")}
+              onClick={() => router.push(r.type === "image" ? "/home/image-analysis" : "/home/results")}
               className="bg-surface rounded-2xl border border-border shadow-sm p-4 text-left hover:border-nav-blue/40 hover:shadow-md transition-all w-full"
             >
               <div className="flex items-start gap-3">

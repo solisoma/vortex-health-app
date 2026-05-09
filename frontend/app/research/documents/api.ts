@@ -30,9 +30,11 @@ export async function fetchDocuments(): Promise<DocumentSummary[]> {
 export async function* ingestDocument(
   documentId: string,
   file: File,
+  nValue: number = 5,
 ): AsyncGenerator<SSEEvent> {
   const formData = new FormData();
   formData.append("document_id", documentId);
+  formData.append("n_value", nValue.toString());
   formData.append("file", file);
 
   const res = await fetch(`${API_BASE_URL}/ingest`, {
