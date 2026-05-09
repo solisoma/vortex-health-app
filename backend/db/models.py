@@ -13,15 +13,25 @@ class DocumentTree(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
+class Patient(Base):
+    __tablename__ = "patients"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    diagnosis_sessions = relationship("DiagnosisSession", back_populates="patient", cascade="all, delete-orphan")
+
 class DiagnosisSession(Base):
     __tablename__ = "diagnosis_sessions"
     id = Column(Integer, primary_key=True, index=True)
-    patient_name = Column(String, index=True, nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id"))
     symptoms_text = Column(Text, nullable=False)
     image_base64 = Column(Text, nullable=True) 
     document_ids = Column(JSON, nullable=True)
     result_data = Column(JSON, nullable=False)      # Stores full DiagnosisResponse
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    patient = relationship("Patient", back_populates="diagnosis_sessions")
 
 class ResearchSession(Base):
     __tablename__ = "research_sessions"
