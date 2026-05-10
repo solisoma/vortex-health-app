@@ -1,0 +1,61 @@
+import os
+from typing import List
+from .ingestion_models import Branch
+from .tree_builder import TreeBuilder
+
+class StatefulPDFParser:
+    def __init__(self, document_id: str, file_path: str):
+        self.document_id = document_id
+        self.file_path = file_path
+        self.tree_builder = TreeBuilder(document_id=document_id)
+        
+    def _extract_pages_from_pdf(self) -> List[str]:
+        """
+        Mock function: In reality, use PyMuPDF (fitz) or PyPDF2 here
+        to extract text strictly page-by-page.
+        Returns a list of strings, where index 0 is Page 1.
+        """
+        # MOCK DATA
+        return [
+            "Patient Name: John Doe. \n\nMEDICAL HISTORY:\nPatient suffered a heart attack in 2019...",
+            "...and required a stent. \n\nCURRENT MEDICATIONS:\nTaking BetaBlock-X daily.",
+        ]
+
+    def process_pdf_statefully(self) -> Branch:
+        """
+        Reads a PDF page by page, passing the 'state' from the previous page
+        so the LLM knows if a section is continuing across a page break.
+        """
+        pages = self._extract_pages_from_pdf()
+        master_document_branch = Branch(
+            header=f"Document: {self.document_id}",
+            summary="",
+            content=None,
+            children=[],
+            page_number=1,
+            document_id=self.document_id
+        )
+
+        current_active_header = "Introduction" 
+
+        for page_num, page_text in enumerate(pages, start=1):
+            print(f"Processing Page {page_num}...")
+            page_root_branch = self.tree_builder.build_branch_recursive(
+                text=page_text, 
+                current_page=page_num,
+                previous_context=current_active_header
+            )
+            master_document_branch.children.append(page_root_branch)
+            last_leaf = self._get_last_leaf_node(page_root_branch)
+            if last_leaf:
+                current_active_header = last_leaf.header
+                
+        print("Document fully parsed. Rolling up summaries...")
+        self.tree_builder.summarize_tree_recursive(master_document_branch)
+        return master_document_branch
+
+    def _get_last_leaf_node(self, node: Branch) -> Branch:
+        """Helper function to find the very last active section on a page."""
+        if not node.children:
+            return node
+        return self._get_last_leaf_node(node.children[-1])

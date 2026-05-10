@@ -335,9 +335,46 @@ def preview_cohort(request: CohortPreviewRequest, db: Session = Depends(get_db))
     """
     rows = CohortService.apply_filters(db, request.research_session_id, request.filter_criteria)
     sample = rows[:5]
+    
+    # Calculate quick summary for preview
+    total = len(rows)
+    male = sum(1 for r in rows if str((r.data or {}).get("gender", "")).lower() == "male")
+    female = sum(1 for r in rows if str((r.data or {}).get("gender", "")).lower() == "female")
+    
+    ages = []
+    age_buckets = {"18-30": 0, "31-45": 0, "46-60": 0, "60+": 0}
+    for r in rows:
+        try:
+            a = (r.data or {}).get("age")
+            if a:
+                age = int(a)
+                ages.append(age)
+                if age <= 30: age_buckets["18-30"] += 1
+                elif age <= 45: age_buckets["31-45"] += 1
+                elif age <= 60: age_buckets["46-60"] += 1
+                else: age_buckets["60+"] += 1
+        except: pass
+
+    avg_age = round(sum(ages) / len(ages), 1) if ages else 0
+    
+    def pct(n):
+        return round((n / total) * 100, 1) if total else 0
+
     return {
-        "total_matches": len(rows),
+        "total_matches": total,
         "sample": [{"id": r.id, "label": r.label, "data": r.data} for r in sample],
+        "summary": {
+            "gender": {
+                "male": male,
+                "male_pct": pct(male),
+                "female": female,
+                "female_pct": pct(female),
+            },
+            "avg_age": avg_age,
+            "age_distribution": {
+                k: {"count": v, "pct": pct(v)} for k, v in age_buckets.items()
+            }
+        }
     }
 
 @app.get("/cohorts", response_model=List[CohortSummary], tags=["Cohorts"])

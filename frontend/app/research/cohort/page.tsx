@@ -41,6 +41,7 @@ export default function CohortBuilderPage() {
   ]);
   const [results, setResults] = useState<any[]>([]);
   const [totalMatches, setTotalMatches] = useState(0);
+  const [previewSummary, setPreviewSummary] = useState<any>(null);
 
   // Load history
   useEffect(() => {
@@ -80,6 +81,7 @@ export default function CohortBuilderPage() {
     .then(data => {
       setTotalMatches(data.total_matches || 0);
       setResults(data.sample || []);
+      setPreviewSummary(data.summary || null);
     })
     .catch(err => {
       console.error("Preview error:", err);
@@ -88,6 +90,47 @@ export default function CohortBuilderPage() {
   }, [selectedSession, filters]);
 
   useEffect(() => { updatePreview(); }, [updatePreview]);
+
+  // Save Cohort
+  const saveCohort = async () => {
+    if (!selectedSession) return;
+    const name = prompt("Enter cohort name:", `Cohort - ${new Date().toLocaleDateString()}`);
+    if (!name) return;
+
+    const filterCriteria = filters.reduce((acc, f) => {
+      if (f.field && f.value) acc[f.field] = f.value;
+      return acc;
+    }, {});
+
+    try {
+      const res = await fetch(`${API}/cohorts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          description: "Created via Cohort Builder",
+          research_session_id: selectedSession,
+          filter_criteria: filterCriteria
+        })
+      });
+      if (res.ok) {
+        const cohort = await res.ok ? await res.json() : null;
+        alert(`Cohort "${name}" saved successfully!`);
+        return cohort.id;
+      }
+    } catch (err) {
+      alert("Failed to save cohort.");
+    }
+  };
+
+  // Export Cohort
+  const exportCohort = async (format: string) => {
+    // For now, we save first to get an ID, then export
+    const cohortId = await saveCohort();
+    if (cohortId) {
+       window.open(`${API}/cohorts/${cohortId}/export?format=${format}`, "_blank");
+    }
+  };
 
   return (
     <div className="flex flex-col gap-6 max-w-[1600px] mx-auto animate-in fade-in duration-500">
@@ -109,15 +152,26 @@ export default function CohortBuilderPage() {
           <p className="text-sm text-slate-500 mt-1">Build and export patient cohorts for research studies</p>
         </div>
         <div className="flex items-center gap-3">
-          <button className="px-4 py-2 bg-white border border-slate-200 text-slate-700 font-bold text-sm rounded-lg hover:bg-slate-50 transition-all flex items-center gap-2 shadow-sm active:scale-95">
+          <button 
+            onClick={saveCohort}
+            className="px-4 py-2 bg-white border border-slate-200 text-slate-700 font-bold text-sm rounded-lg hover:bg-slate-50 transition-all flex items-center gap-2 shadow-sm active:scale-95"
+          >
             <Bookmark size={14} className="text-[#1565C0]" /> Save Cohort
           </button>
           <button className="px-4 py-2 bg-white border border-slate-200 text-slate-700 font-bold text-sm rounded-lg hover:bg-slate-50 transition-all flex items-center gap-2 shadow-sm active:scale-95">
             <ClipboardList size={14} className="text-[#1565C0]" /> Load Cohort
           </button>
-          <button className="px-4 py-2 bg-[#1565C0] text-white font-bold text-sm rounded-lg hover:bg-blue-700 transition-all flex items-center gap-2 shadow-sm active:scale-95">
-            <Download size={14} /> Export Cohort <ChevronDown size={14} />
-          </button>
+          <div className="relative group">
+            <button className="px-4 py-2 bg-[#1565C0] text-white font-bold text-sm rounded-lg hover:bg-blue-700 transition-all flex items-center gap-2 shadow-sm active:scale-95">
+              <Download size={14} /> Export Cohort <ChevronDown size={14} />
+            </button>
+            <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-xl py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+               <button onClick={() => exportCohort('csv')} className="w-full px-4 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50">Export as CSV</button>
+               <button onClick={() => exportCohort('excel')} className="w-full px-4 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50">Export as Excel</button>
+               <button onClick={() => exportCohort('pdf')} className="w-full px-4 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50">Export as PDF</button>
+               <button onClick={() => exportCohort('json')} className="w-full px-4 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50">Export as JSON</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -313,17 +367,17 @@ export default function CohortBuilderPage() {
             <div className="grid grid-cols-2 gap-4 mb-6">
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center">
                  <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-2"><Users size={14} /></div>
-                 <span className="text-lg font-bold text-slate-800">98</span>
-                 <span className="text-[10px] text-slate-500">Female (53.3%)</span>
+                 <span className="text-lg font-bold text-slate-800">{previewSummary?.gender?.female ?? 0}</span>
+                 <span className="text-[10px] text-slate-500">Female ({previewSummary?.gender?.female_pct ?? 0}%)</span>
               </div>
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center">
                  <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2"><Users size={14} /></div>
-                 <span className="text-lg font-bold text-slate-800">86</span>
-                 <span className="text-[10px] text-slate-500">Male (46.7%)</span>
+                 <span className="text-lg font-bold text-slate-800">{previewSummary?.gender?.male ?? 0}</span>
+                 <span className="text-[10px] text-slate-500">Male ({previewSummary?.gender?.male_pct ?? 0}%)</span>
               </div>
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center">
                  <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2"><TrendingUp size={14} /></div>
-                 <span className="text-lg font-bold text-slate-800">42.3</span>
+                 <span className="text-lg font-bold text-slate-800">{previewSummary?.avg_age ?? 0}</span>
                  <span className="text-[10px] text-slate-500">Avg Age (Years)</span>
               </div>
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center">
@@ -350,14 +404,33 @@ export default function CohortBuilderPage() {
               <div className="relative w-40 h-40">
                 <svg className="w-full h-full rotate-[-90deg]" viewBox="0 0 100 100">
                   <circle cx="50" cy="50" r="40" fill="transparent" stroke="#E2E8F0" strokeWidth="12" />
-                  {/* 18-30: 15.2% (38.2/251.2) */}
-                  <circle cx="50" cy="50" r="40" fill="transparent" stroke="#1565C0" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset="251.2" className="transition-all duration-1000" style={{ strokeDashoffset: 251.2 - 38.2 }} />
-                  {/* 31-45: 33.7% (84.7/251.2) - starts after 38.2 */}
-                  <circle cx="50" cy="50" r="40" fill="transparent" stroke="#9333EA" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset="251.2" className="transition-all duration-1000" style={{ strokeDashoffset: 251.2 - 84.7, transform: 'rotate(54.7deg)', transformOrigin: '50% 50%' }} />
-                  {/* 46-60: 39.1% (98.2/251.2) - starts after 38.2 + 84.7 = 122.9 */}
-                  <circle cx="50" cy="50" r="40" fill="transparent" stroke="#10B981" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset="251.2" className="transition-all duration-1000" style={{ strokeDashoffset: 251.2 - 98.2, transform: 'rotate(176deg)', transformOrigin: '50% 50%' }} />
-                  {/* 60+: 12.0% (30.1/251.2) - starts after 122.9 + 98.2 = 221.1 */}
-                  <circle cx="50" cy="50" r="40" fill="transparent" stroke="#F59E0B" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset="251.2" className="transition-all duration-1000" style={{ strokeDashoffset: 251.2 - 30.1, transform: 'rotate(316deg)', transformOrigin: '50% 50%' }} />
+                  {(() => {
+                    const dist = previewSummary?.age_distribution || {};
+                    const order = ["18-30", "31-45", "46-60", "60+"];
+                    const colors = ["#1565C0", "#9333EA", "#10B981", "#F59E0B"];
+                    let offset = 0;
+                    return order.map((k, i) => {
+                      const pctVal = dist[k]?.pct || 0;
+                      if (pctVal === 0) return null;
+                      const dashArray = 251.2;
+                      const dashOffset = dashArray - (dashArray * pctVal) / 100;
+                      const rotate = (offset * 3.6) - 0; // 3.6 deg per percent
+                      offset += pctVal;
+                      return (
+                        <circle 
+                          key={k}
+                          cx="50" cy="50" r="40" 
+                          fill="transparent" 
+                          stroke={colors[i]} 
+                          strokeWidth="12" 
+                          strokeDasharray={dashArray} 
+                          strokeDashoffset={dashOffset} 
+                          className="transition-all duration-1000" 
+                          style={{ transform: `rotate(${rotate}deg)`, transformOrigin: '50% 50%' }} 
+                        />
+                      );
+                    });
+                  })()}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                    <span className="text-xs text-slate-400 font-bold uppercase tracking-widest">Age Dist.</span>
@@ -365,10 +438,10 @@ export default function CohortBuilderPage() {
               </div>
               
               <div className="w-full space-y-3">
-                 <LegendItem color="#1565C0" label="18 - 30 years" val="28 (15.2%)" />
-                 <LegendItem color="#9333EA" label="31 - 45 years" val="62 (33.7%)" />
-                 <LegendItem color="#10B981" label="46 - 60 years" val="72 (39.1%)" />
-                 <LegendItem color="#F59E0B" label="60+ years" val="22 (12.0%)" />
+                 <LegendItem color="#1565C0" label="18 - 30 years" val={`${previewSummary?.age_distribution?.["18-30"]?.count ?? 0} (${previewSummary?.age_distribution?.["18-30"]?.pct ?? 0}%)`} />
+                 <LegendItem color="#9333EA" label="31 - 45 years" val={`${previewSummary?.age_distribution?.["31-45"]?.count ?? 0} (${previewSummary?.age_distribution?.["31-45"]?.pct ?? 0}%)`} />
+                 <LegendItem color="#10B981" label="46 - 60 years" val={`${previewSummary?.age_distribution?.["46-60"]?.count ?? 0} (${previewSummary?.age_distribution?.["46-60"]?.pct ?? 0}%)`} />
+                 <LegendItem color="#F59E0B" label="60+ years" val={`${previewSummary?.age_distribution?.["60+"]?.count ?? 0} (${previewSummary?.age_distribution?.["60+"]?.pct ?? 0}%)`} />
               </div>
             </div>
           </div>

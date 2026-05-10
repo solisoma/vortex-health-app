@@ -10,6 +10,7 @@ import FileList from "../../components/upload/FileList";
 import AnalysisGoalPicker from "../../components/upload/AnalysisGoalPicker";
 import CustomQueryInput from "../../components/upload/CustomQueryInput";
 import UploadSummary from "../../components/upload/UploadSummary";
+import { Loader2 } from "lucide-react";
 
 export default function UploadAnalyzePage() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export default function UploadAnalyzePage() {
   const [selectedGoal, setSelectedGoal] = useState<AnalysisGoal | null>(null);
   const [customQuery, setCustomQuery] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisStatus, setAnalysisStatus] = useState("");
 
   // File handlers
   const handleFilesAdded = useCallback(async (newFiles: File[]) => {
@@ -73,23 +75,64 @@ export default function UploadAnalyzePage() {
     if (!selectedGoal || files.length === 0) return;
 
     setIsAnalyzing(true);
+    setAnalysisStatus("Initializing Vortex Agent...");
 
-    const request = {
-      fileIds: files.filter((f) => f.status === "ready").map((f) => f.id),
-      config: {
-        goal: selectedGoal,
-        customQuery,
-      },
-    };
+    const docIds = files.filter((f) => f.status === "ready").map((f) => f.id);
+    const query = customQuery || selectedGoal.label;
 
-    console.log("🚀 RunAnalysisRequest:", JSON.stringify(request, null, 2));
+    try {
+      const response = await fetch("http://localhost:8000/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: query,
+          document_ids: docIds
+        })
+      });
 
-    // Simulate analysis time
-    await new Promise((r) => setTimeout(r, 3000));
+      if (!response.ok) throw new Error("Analysis failed to start");
 
-    setIsAnalyzing(false);
-    router.push("/research/studies");
-  }, [selectedGoal, files, customQuery]);
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let sessionId: number | null = null;
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value);
+          const lines = chunk.split("\n");
+
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              try {
+                const event = JSON.parse(line.substring(6));
+                if (event.type === "status") {
+                  setAnalysisStatus(event.content);
+                } else if (event.type === "data") {
+                  sessionId = event.content.id;
+                }
+              } catch (e) {
+                console.error("Error parsing SSE event", e);
+              }
+            }
+          }
+        }
+      }
+
+      setIsAnalyzing(false);
+      if (sessionId) {
+        router.push(`/research/studies?session_id=${sessionId}`);
+      } else {
+        router.push("/research/studies");
+      }
+    } catch (err) {
+      console.error(err);
+      setIsAnalyzing(false);
+      alert("Analysis failed. Please try again.");
+    }
+  }, [selectedGoal, files, customQuery, router]);
 
   const readyCount = files.filter((f) => f.status === "ready").length;
   const canRun = readyCount > 0 && selectedGoal !== null && !isAnalyzing;
@@ -186,6 +229,29 @@ export default function UploadAnalyzePage() {
           canRun={canRun}
           onRunAnalysis={handleRunAnalysis}
         />
+      )}
+
+      {/* Analysis Overlay */}
+      {isAnalyzing && (
+        <div className="fixed inset-0 bg-[#0F172A]/80 backdrop-blur-md z-[100] flex flex-col items-center justify-center text-white p-6">
+          <div className="w-full max-w-md flex flex-col items-center text-center gap-8">
+            <div className="relative">
+              <div className="w-24 h-24 rounded-full border-4 border-blue-500/20 border-t-blue-500 animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 size={32} className="text-blue-400 animate-pulse" />
+              </div>
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold mb-2">Analyzing Clinical Evidence</h2>
+              <p className="text-blue-200/60 font-medium animate-pulse uppercase tracking-[0.2em] text-[10px]">
+                {analysisStatus}
+              </p>
+            </div>
+            <div className="w-full bg-white/10 h-1 rounded-full overflow-hidden">
+               <div className="h-full bg-blue-500 animate-[loading_2s_ease-in-out_infinite]" style={{ width: '40%' }} />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
