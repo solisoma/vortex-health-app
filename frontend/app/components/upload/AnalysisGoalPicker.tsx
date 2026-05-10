@@ -81,7 +81,6 @@ export default function AnalysisGoalPicker({
                 }
               `}
             >
-              {/* Radio indicator */}
               <div
                 className={`
                   w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5
@@ -94,7 +93,6 @@ export default function AnalysisGoalPicker({
                 )}
               </div>
 
-              {/* Icon */}
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0"
                 style={{ background: goal.iconBg }}
@@ -102,7 +100,6 @@ export default function AnalysisGoalPicker({
                 {goal.icon}
               </div>
 
-              {/* Text */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-text-body leading-snug">
                   {goal.title}

@@ -19,8 +19,6 @@ interface DocumentSelectorProps {
   uploadPath?: string;
 }
 
-// Helpers 
-
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
