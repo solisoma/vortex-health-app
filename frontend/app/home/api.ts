@@ -1,6 +1,5 @@
 import { API_BASE_URL, parseSSEStream, type SSEEvent } from "../lib/api";
 
-// Types matching backend DiagnosisResponse 
 
 export interface PossibleCondition {
   name: string;
@@ -23,7 +22,6 @@ export interface DiagnosisResponse {
   recommendations: Recommendation[];
 }
 
-// Diagnose API call 
 
 export interface DiagnoseRequest {
   patient_name: string;
@@ -32,10 +30,7 @@ export interface DiagnoseRequest {
   document_ids?: string[];
 }
 
-/**
- * Calls POST /diagnose and returns an async generator of SSE events.
- * Event types: 'thought', 'action', 'result'
- */
+
 export async function* diagnosePatient(
   request: DiagnoseRequest,
 ): AsyncGenerator<SSEEvent> {
@@ -71,14 +66,12 @@ export interface DiagnosisSessionDetail {
   created_at: string;
 }
 
-/** GET /history/diagnosis/patients — returns list of patient names */
 export async function fetchPatientNames(): Promise<string[]> {
   const res = await fetch(`${API_BASE_URL}/history/diagnosis/patients`);
   if (!res.ok) throw new Error(`Failed: ${res.statusText}`);
   return res.json();
 }
 
-/** GET /history/diagnosis/patients/{name} — returns that patient's diagnosis sessions */
 export async function fetchPatientRecords(
   patientName: string,
 ): Promise<DiagnosisSessionSummary[]> {
@@ -89,7 +82,6 @@ export async function fetchPatientRecords(
   return res.json();
 }
 
-/** GET /diagnosis/{sessionId} — returns full session detail */
 export async function fetchDiagnosisSession(
   sessionId: number,
 ): Promise<DiagnosisSessionDetail> {
