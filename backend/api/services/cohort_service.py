@@ -28,13 +28,13 @@ class CohortService:
         for key, value in filters.items():
             if isinstance(value, dict):
                 if "min" in value:
-                    query = query.filter(cast(ResearchResultRow.data[key].astext, String).cast(Integer) >= value["min"])
+                    query = query.filter(cast(ResearchResultRow.data[key].as_string(), Integer) >= value["min"])
                 if "max" in value:
-                    query = query.filter(cast(ResearchResultRow.data[key].astext, String).cast(Integer) <= value["max"])
+                    query = query.filter(cast(ResearchResultRow.data[key].as_string(), Integer) <= value["max"])
             elif isinstance(value, list):
-                query = query.filter(ResearchResultRow.data[key].astext.in_([str(v) for v in value]))
+                query = query.filter(ResearchResultRow.data[key].as_string().in_([str(v) for v in value]))
             else:
-                query = query.filter(ResearchResultRow.data[key].astext == str(value))
+                query = query.filter(ResearchResultRow.data[key].as_string() == str(value))
         return query
 
     @staticmethod

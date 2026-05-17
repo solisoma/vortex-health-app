@@ -116,7 +116,7 @@ export default function CitationViewerPage() {
 
   useEffect(() => { loadFindings(); }, [loadFindings]);
 
-  const finding = findingsData?.findings[0] ?? null;
+  const finding = findingsData?.findings?.[0] ?? null;
   const data = finding?.data ?? {};
   const citation = finding?.citation ?? null;
   const total = findingsData?.total_findings ?? 0;
