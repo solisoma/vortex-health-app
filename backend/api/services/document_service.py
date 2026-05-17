@@ -10,33 +10,66 @@ class DocumentService:
         return db.query(DocumentTree).order_by(DocumentTree.created_at.desc()).all()
 
     @staticmethod
-    def ingest_document(document_id: str, file: UploadFile):
-        from pipeline.ingestor import Ingestor
-        from core.utils import serialize_data
+    def get_document_metadata(db: Session, document_id: str):
+        tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+        if not tree:
+            return None
+        return {
+            "document_id": tree.document_id,
+            "file_name": tree.file_name,
+            "created_at": tree.created_at,
+            "n_value": tree.n_value,
+        }
+
+    @staticmethod
+    def get_document_file_path(db: Session, document_id: str):
+        tree = db.query(DocumentTree).filter(DocumentTree.document_id == document_id).first()
+        if not tree:
+            return None
+            
+        file_name = tree.file_name or ""
+        _, ext = os.path.splitext(file_name)
         
-        # Ensure storage directory exists
         current_dir = os.path.dirname(os.path.abspath(__file__))
         backend_dir = os.path.dirname(os.path.dirname(current_dir))
-        storage_dir = os.path.join(backend_dir, "storage")
-        os.makedirs(storage_dir, exist_ok=True)
+        file_path = os.path.join(backend_dir, "uploads", f"{document_id}{ext}")
         
+        if os.path.exists(file_path):
+            return file_path
+        return None
+
+    @staticmethod
+    def ingest_document(document_id: str, n_value: int, file: UploadFile):
+        from pipeline.ingestor import Ingestor
+        from core.utils import serialize_data
+        from pipeline.utils.storage.storage_manager import StorageManager
+        from pipeline.utils.core.helper_fns import serialize_branch
+
+        # Ensure uploads directory exists in the backend folder
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        backend_dir = os.path.dirname(os.path.dirname(current_dir))
+        upload_dir = os.path.join(backend_dir, "uploads")
+        
+        if not os.path.exists(upload_dir):
+            os.makedirs(upload_dir, exist_ok=True)
+            print(f"[Ingestion] Created directory: {upload_dir}")
+        
+        # Use document_id as the stored filename to guarantee uniqueness and easy retrieval
         raw_filename = file.filename or ""
-        filename = os.path.basename(raw_filename)
-        if not filename:
-            import time
-            filename = f"upload_{int(time.time())}.dat"
+        _, ext = os.path.splitext(raw_filename)
+        if not ext:
+            ext = ".dat"
             
-        perm_path = os.path.join(storage_dir, filename)
+        stored_filename = f"{document_id}{ext}"
+        file_path = os.path.join(upload_dir, stored_filename)
+        print(f"[Ingestion] Saving permanent file to: {file_path}")
         
-        with open(perm_path, "wb") as buffer:
+        with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
             
         try:
-            from pipeline.utils.storage.storage_manager import StorageManager
-            from pipeline.utils.core.helper_fns import serialize_branch
-            
             # Run the ingestion pipeline as a generator
-            gen = Ingestor.process_file(document_id=document_id, file_path=perm_path)
+            gen = Ingestor.process_file(document_id=document_id, file_path=file_path, n_value=n_value)
             master_branch = None
             while True:
                 try:
@@ -50,12 +83,13 @@ class DocumentService:
                 StorageManager.save_document_tree(
                     document_id=document_id,
                     tree_data=serialize_branch(master_branch),
-                    file_name=filename,
-                    file_path=perm_path
+                    file_name=raw_filename,
+                    n_value=n_value
                 )
 
             yield serialize_data("result", {"document_id": document_id, "message": "Ingested successfully."})
         except Exception as e:
-            if os.path.exists(perm_path):
-                os.remove(perm_path)
-            yield serialize_data("error", {"message": str(e)})
+            # Only clean up the file if ingestion completely failed
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            raise e

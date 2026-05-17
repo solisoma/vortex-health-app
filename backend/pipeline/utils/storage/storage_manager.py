@@ -59,7 +59,7 @@ class StorageManager:
             db.close()
 
     @staticmethod
-    def save_document_tree(document_id: str, tree_data: dict, file_name: Optional[str] = None, file_path: Optional[str] = None, n_value: int = 5):
+    def save_document_tree(document_id: str, tree_data: dict, file_name: Optional[str] = None, n_value: int = 5):
         """Persist the final structured tree to the database."""
         db = SessionLocal()
         try:
@@ -67,13 +67,12 @@ class StorageManager:
             if tree:
                 tree.tree_data = tree_data
                 tree.n_value = n_value
-                if file_name: tree.file_name = file_name
-                if file_path: tree.file_path = file_path
+                if file_name:
+                    tree.file_name = file_name
             else:
                 tree = DocumentTree(
                     document_id=document_id,
                     file_name=file_name,
-                    file_path=file_path,
                     tree_data=tree_data,
                     n_value=n_value
                 )
