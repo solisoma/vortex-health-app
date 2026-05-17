@@ -278,9 +278,40 @@ def delete_research_session(session_id: int, db: Session = Depends(get_db)):
 def get_diagnosis_history(db: Session = Depends(get_db)):
     rows = DiagnosisService.get_history(db)
     return [
-        DiagnosisHistoryItem(id=r.id, patient_name=r.patient_name, created_at=r.created_at)
+        DiagnosisHistoryItem(id=r.id, patient_name=r.patient.name, created_at=r.created_at)
         for r in rows
     ]
+
+@app.get("/history/diagnosis/patients", tags=["History"])
+def get_diagnosis_patient_names(db: Session = Depends(get_db)):
+    return DiagnosisService.get_patient_names(db)
+
+@app.get("/history/diagnosis/patients/{patient_name}", tags=["History"])
+def get_diagnosis_patient_records(patient_name: str, db: Session = Depends(get_db)):
+    rows = DiagnosisService.get_patient_records(db, patient_name)
+    return [
+        {
+            "id": r.id,
+            "patient_name": r.patient.name,
+            "created_at": r.created_at,
+            "result_data": r.result_data
+        } for r in rows
+    ]
+
+@app.get("/diagnosis/{session_id}", tags=["History"])
+def get_diagnosis_session(session_id: int, db: Session = Depends(get_db)):
+    session = DiagnosisService.get_session(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Diagnosis not found")
+    return {
+        "id": session.id,
+        "patient_name": session.patient.name,
+        "symptoms_text": session.symptoms_text,
+        "image_base64": session.image_base64,
+        "document_ids": session.document_ids,
+        "result_data": session.result_data,
+        "created_at": session.created_at
+    }
 
 @app.delete("/diagnosis/{session_id}", tags=["History"])
 def delete_diagnosis_session(session_id: int, db: Session = Depends(get_db)):
