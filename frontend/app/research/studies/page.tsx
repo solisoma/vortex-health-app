@@ -44,9 +44,7 @@ export default function FindingsPage() {
           setActiveSessionId(items[0].id);
         }
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load history",
-        );
+        setError(err instanceof Error ? err.message : "Failed to load history");
       } finally {
         setIsLoadingHistory(false);
       }
@@ -73,9 +71,7 @@ export default function FindingsPage() {
         setSession(sessionData);
         setSchema(schemaData);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load session",
-        );
+        setError(err instanceof Error ? err.message : "Failed to load session");
       } finally {
         setIsLoadingSession(false);
       }
@@ -126,7 +122,7 @@ export default function FindingsPage() {
       })
     : "";
 
-  // ── Full-page loading 
+  // ── Full-page loading
   if (isLoadingHistory) {
     return (
       <div className="max-w-7xl mx-auto flex items-center justify-center py-24">
@@ -138,7 +134,7 @@ export default function FindingsPage() {
     );
   }
 
-  // ── Empty state — no research sessions yet 
+  // ── Empty state — no research sessions yet
   if (history.length === 0) {
     return (
       <div className="max-w-7xl mx-auto">
@@ -186,7 +182,7 @@ export default function FindingsPage() {
 
   //  Main view
   return (
-    <div className="max-w-7xl mx-auto lg:overflow-x-scroll">
+    <div className="max-w-7xl mx-auto">
       {/* Page header */}
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
@@ -195,9 +191,7 @@ export default function FindingsPage() {
           </h1>
           <p className="text-sm text-text-label mt-0.5">
             {session ? (
-              <>
-                Analysis complete &nbsp;◉&nbsp; {analysisDate}
-              </>
+              <>Analysis complete &nbsp;◉&nbsp; {analysisDate}</>
             ) : (
               "Select a study to view findings"
             )}

@@ -8,14 +8,42 @@ import RecentUploads from "../components/dashboard/RecentUploads";
 import RecentStudies from "../components/dashboard/RecentStudies";
 import QuickActions from "../components/dashboard/QuickActions";
 
-import type { DashboardStat, RecentUpload, QuickAction } from "./dashboard/types";
+import type {
+  DashboardStat,
+  RecentUpload,
+  QuickAction,
+} from "./dashboard/types";
 
 // Quick Actions are static navigation — no backend dependency
 const QUICK_ACTIONS: QuickAction[] = [
-  { title: "Upload Records", description: "Import clinical documents", href: "/research/documents", iconBg: "bg-blue-100", icon: "📤" },
-  { title: "Run AI Analysis", description: "Extract insights from data", href: "/research/upload", iconBg: "bg-teal-100", icon: "🧠" },
-  { title: "Build Cohort", description: "Find patients for studies", href: "/research/cohort", iconBg: "bg-green-100", icon: "👥" },
-  { title: "View Studies", description: "Existing research projects", href: "/research/studies", iconBg: "bg-orange-100", icon: "📋" },
+  {
+    title: "Upload Records",
+    description: "Import clinical documents",
+    href: "/research/documents",
+    iconBg: "bg-blue-100",
+    icon: "📤",
+  },
+  {
+    title: "Run AI Analysis",
+    description: "Extract insights from data",
+    href: "/research/upload",
+    iconBg: "bg-teal-100",
+    icon: "🧠",
+  },
+  {
+    title: "Build Cohort",
+    description: "Find patients for studies",
+    href: "/research/cohort",
+    iconBg: "bg-green-100",
+    icon: "👥",
+  },
+  {
+    title: "View Studies",
+    description: "Existing research projects",
+    href: "/research/studies",
+    iconBg: "bg-orange-100",
+    icon: "📋",
+  },
 ];
 
 // ── Types for API responses ───────────────────────────────────────────────────
@@ -52,9 +80,15 @@ export default function DashboardHome() {
       try {
         // Fetch all data in parallel
         const [docsRes, researchRes, diagnosisRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/documents`).then((r) => r.ok ? r.json() as Promise<DocumentSummary[]> : []),
-          fetch(`${API_BASE_URL}/history/research`).then((r) => r.ok ? r.json() as Promise<ResearchHistoryItem[]> : []),
-          fetch(`${API_BASE_URL}/history/diagnosis`).then((r) => r.ok ? r.json() as Promise<DiagnosisHistoryItem[]> : []),
+          fetch(`${API_BASE_URL}/documents`).then((r) =>
+            r.ok ? (r.json() as Promise<DocumentSummary[]>) : [],
+          ),
+          fetch(`${API_BASE_URL}/history/research`).then((r) =>
+            r.ok ? (r.json() as Promise<ResearchHistoryItem[]>) : [],
+          ),
+          fetch(`${API_BASE_URL}/history/diagnosis`).then((r) =>
+            r.ok ? (r.json() as Promise<DiagnosisHistoryItem[]>) : [],
+          ),
         ]);
 
         // Build stats from real data
@@ -62,28 +96,40 @@ export default function DashboardHome() {
           {
             label: "Documents Uploaded",
             value: docsRes.length,
-            change: docsRes.length > 0 ? `${docsRes.length} in library` : "No documents yet",
+            change:
+              docsRes.length > 0
+                ? `${docsRes.length} in library`
+                : "No documents yet",
             iconBg: "bg-blue-100",
             iconColor: "text-primary",
           },
           {
             label: "Research Studies",
             value: researchRes.length,
-            change: researchRes.length > 0 ? `Latest: ${formatRelative(researchRes[0].created_at)}` : "No studies yet",
+            change:
+              researchRes.length > 0
+                ? `Latest: ${formatRelative(researchRes[0].created_at)}`
+                : "No studies yet",
             iconBg: "bg-green-100",
             iconColor: "text-status-green",
           },
           {
             label: "Diagnosis Sessions",
             value: diagnosisRes.length,
-            change: diagnosisRes.length > 0 ? `Latest: ${formatRelative(diagnosisRes[0].created_at)}` : "No diagnoses yet",
+            change:
+              diagnosisRes.length > 0
+                ? `Latest: ${formatRelative(diagnosisRes[0].created_at)}`
+                : "No diagnoses yet",
             iconBg: "bg-amber-100",
             iconColor: "text-likely-bg",
           },
           {
             label: "Total Analyses",
             value: researchRes.length + diagnosisRes.length,
-            change: researchRes.length + diagnosisRes.length > 0 ? "All-time total" : "Get started!",
+            change:
+              researchRes.length + diagnosisRes.length > 0
+                ? "All-time total"
+                : "Get started!",
             iconBg: "bg-purple-100",
             iconColor: "text-purple-600",
           },
@@ -127,7 +173,9 @@ export default function DashboardHome() {
     <div className="max-w-7xl mx-auto flex flex-col gap-6">
       {/* Page header */}
       <div>
-        <h1 className="text-2xl font-bold text-text-strong">Dashboard Overview</h1>
+        <h1 className="text-2xl font-bold text-text-strong">
+          Dashboard Overview
+        </h1>
         <p className="text-sm text-text-label mt-0.5">
           Welcome to Vortex Health Intelligence
         </p>

@@ -4,11 +4,11 @@ import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { AnalysisGoal } from "./types";
 import { runQuery } from "./api";
+import { Loader2 } from "lucide-react";
 
 import DocumentSelector from "../../components/upload/DocumentSelector";
 import AnalysisGoalPicker from "../../components/upload/AnalysisGoalPicker";
 import CustomQueryInput from "../../components/upload/CustomQueryInput";
-
 
 const GOAL_QUERIES: Record<AnalysisGoal, string> = {
   adverse_event:
@@ -21,9 +21,8 @@ const GOAL_QUERIES: Record<AnalysisGoal, string> = {
     "Identify patient populations eligible for clinical trials based on inclusion/exclusion criteria in the documents.",
   natural_history:
     "Study the natural progression of diseases described, including onset, course, and outcomes.",
-  custom_analysis: "", 
+  custom_analysis: "",
 };
-
 
 export default function AnalyzePage() {
   const router = useRouter();
@@ -34,6 +33,7 @@ export default function AnalyzePage() {
   const [streamEvents, setStreamEvents] = useState<
     { type: string; text: string }[]
   >([]);
+  const [analysisStatus, setAnalysisStatus] = useState("");
 
   const buildQuery = useCallback((): string => {
     if (!selectedGoal) return "";
@@ -49,10 +49,10 @@ export default function AnalyzePage() {
 
     setIsAnalyzing(true);
     setStreamEvents([]);
+    setAnalysisStatus("Initializing Vortex Agent...");
 
     const query = buildQuery();
-    console.log(query,"ryye");
-    
+    console.log(query, "ryye");
 
     try {
       const stream = runQuery({
@@ -64,11 +64,12 @@ export default function AnalyzePage() {
         const text =
           typeof event.data === "string"
             ? event.data
-            : (event.data as Record<string, unknown>).message as string ??
-              (event.data as Record<string, unknown>).content as string ??
-              JSON.stringify(event.data);
+            : (((event.data as Record<string, unknown>).message as string) ??
+              ((event.data as Record<string, unknown>).content as string) ??
+              JSON.stringify(event.data));
 
         setStreamEvents((prev) => [...prev, { type: event.type, text }]);
+        setAnalysisStatus(text);
 
         // If we get a final result, navigate to studies page
         if (event.type === "result") {
@@ -265,6 +266,34 @@ export default function AnalyzePage() {
         <p className="text-[11px] text-text-muted text-right mt-1.5">
           This may take a few minutes depending on document size
         </p>
+      )}
+
+      {/* Analysis Overlay */}
+      {isAnalyzing && (
+        <div className="fixed inset-0 bg-[#0F172A]/80 backdrop-blur-md z-[100] flex flex-col items-center justify-center text-white p-6">
+          <div className="w-full max-w-md flex flex-col items-center text-center gap-8">
+            <div className="relative">
+              <div className="w-24 h-24 rounded-full border-4 border-blue-500/20 border-t-blue-500 animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 size={32} className="text-blue-400 animate-pulse" />
+              </div>
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold mb-2">
+                Analyzing Clinical Evidence
+              </h2>
+              <p className="text-blue-200/60 font-medium animate-pulse uppercase tracking-[0.2em] text-[10px]">
+                {analysisStatus}
+              </p>
+            </div>
+            <div className="w-full bg-white/10 h-1 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-blue-500 animate-[loading_2s_ease-in-out_infinite]"
+                style={{ width: "40%" }}
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
