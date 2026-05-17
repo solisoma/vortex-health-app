@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { API_BASE_URL } from "../../lib/api";
 
-//  Types 
+
 
 interface DocumentSummary {
   document_id: string;
@@ -16,11 +16,8 @@ interface DocumentSelectorProps {
   selectedIds: string[];
   onSelectionChange: (ids: string[]) => void;
   disabled?: boolean;
-  /** Path the empty-state link navigates to for uploading documents */
   uploadPath?: string;
 }
-
-// Helpers 
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -48,7 +45,6 @@ const TYPE_ICONS: Record<string, string> = {
   csv: "📊",
 };
 
-// Component─
 
 export default function DocumentSelector({
   selectedIds,
@@ -60,7 +56,6 @@ export default function DocumentSelector({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch documents from backend
   useEffect(() => {
     async function load() {
       try {
@@ -98,7 +93,6 @@ export default function DocumentSelector({
     onSelectionChange([]);
   };
 
-  // Loading─
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-10">
@@ -110,7 +104,6 @@ export default function DocumentSelector({
     );
   }
 
-  // Error─
   if (error) {
     return (
       <div className="flex items-center gap-3 bg-severe-bg rounded-xl px-4 py-3">

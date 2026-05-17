@@ -9,7 +9,6 @@ import DocumentSelector from "../../components/upload/DocumentSelector";
 import AnalysisGoalPicker from "../../components/upload/AnalysisGoalPicker";
 import CustomQueryInput from "../../components/upload/CustomQueryInput";
 
-// ── Goal → query text mapping
 
 const GOAL_QUERIES: Record<AnalysisGoal, string> = {
   adverse_event:
@@ -22,10 +21,9 @@ const GOAL_QUERIES: Record<AnalysisGoal, string> = {
     "Identify patient populations eligible for clinical trials based on inclusion/exclusion criteria in the documents.",
   natural_history:
     "Study the natural progression of diseases described, including onset, course, and outcomes.",
-  custom_analysis: "", // will use customQuery instead
+  custom_analysis: "", 
 };
 
-// ── Page Component
 
 export default function AnalyzePage() {
   const router = useRouter();
@@ -37,7 +35,6 @@ export default function AnalyzePage() {
     { type: string; text: string }[]
   >([]);
 
-  // Build the final query string
   const buildQuery = useCallback((): string => {
     if (!selectedGoal) return "";
     if (selectedGoal === "custom_analysis") {
@@ -47,7 +44,6 @@ export default function AnalyzePage() {
     return customQuery ? `${base}\n\nAdditional context: ${customQuery}` : base;
   }, [selectedGoal, customQuery]);
 
-  // Run analysis via POST /query
   const handleRunAnalysis = useCallback(async () => {
     if (!selectedGoal || selectedDocIds.length === 0) return;
 
@@ -109,9 +105,7 @@ export default function AnalyzePage() {
         </p>
       </div>
 
-      {/* Two-column layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Select Documents */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-5">
             <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
@@ -134,7 +128,6 @@ export default function AnalyzePage() {
           />
         </div>
 
-        {/* Right Column: Analysis Configuration */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-5">
             <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
@@ -157,7 +150,6 @@ export default function AnalyzePage() {
         </div>
       </div>
 
-      {/* Full-width: Custom Research Query */}
       <div className="bg-surface rounded-2xl border border-border shadow-sm p-6 mt-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
@@ -176,7 +168,6 @@ export default function AnalyzePage() {
         <CustomQueryInput value={customQuery} onChange={setCustomQuery} />
       </div>
 
-      {/* Live Analysis Stream (visible during analysis) */}
       {streamEvents.length > 0 && (
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-6 mt-6">
           <div className="flex items-center gap-2 mb-4">

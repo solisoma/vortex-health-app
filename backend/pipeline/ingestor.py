@@ -1,7 +1,6 @@
 from typing import Generator, Optional
 from pipeline.utils.parsers.document_parser import StatefulDocumentParser
 from pipeline.utils.parsers.extractors import extract_pdf_pages, extract_docx_pages
-from pipeline.utils.parsers.media_parser import StatefulMediaParser
 from .ingestion_models import Branch
 
 class Ingestor:
@@ -26,6 +25,8 @@ class Ingestor:
             return (yield from parser.process_document_statefully(extractor_func=extract_docx_pages, n_value=n_value))
             
         elif ext.endswith(('.mp4', '.avi', '.mov', '.mkv', '.mp3', '.wav', '.m4a')):
+            # Lazy import to avoid loading pydub/audioop unless actually processing media
+            from pipeline.utils.parsers.media_parser import StatefulMediaParser
             parser = StatefulMediaParser(document_id, file_path)
             return (yield from parser.process_media_statefully(n_value=n_value))
             

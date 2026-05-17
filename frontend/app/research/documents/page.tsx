@@ -4,7 +4,6 @@ import { useState, useCallback, useEffect } from "react";
 import FileDropZone from "../../components/upload/FileDropZone";
 import { fetchDocuments, ingestDocument, type DocumentSummary } from "./api";
 
-// Local types for tracking upload progress 
 
 
 type IngestionStatus = "uploading" | "processing" | "ready" | "error";
@@ -52,7 +51,6 @@ function getFileExt(name: string): string {
   return (name.split(".").pop() ?? "txt").toLowerCase();
 }
 
-// ── Page Component 
 
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<TrackedDocument[]>([]);
@@ -60,7 +58,6 @@ export default function DocumentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [nValue, setNValue] = useState(5);
 
-  // Fetch existing documents on mount
   useEffect(() => {
     async function load() {
       try {
@@ -100,7 +97,6 @@ export default function DocumentsPage() {
         setDocuments((prev) => [tracked, ...prev]);
 
         try {
-          // Stream SSE progress events from POST /ingest
           const stream = ingestDocument(docId, file, nValue);
           for await (const event of stream) {
             if (event.type === "progress") {
@@ -132,7 +128,6 @@ export default function DocumentsPage() {
             }
           }
 
-          // Mark as ready if stream ended without explicit result event
           setDocuments((prev) =>
             prev.map((d) =>
               d.document_id === docId && d.status !== "ready"
@@ -181,9 +176,7 @@ export default function DocumentsPage() {
         </p>
       </div>
 
-      {/* Upload Zone + Configuration */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        {/* Upload Drop Zone — 2 cols */}
         <div className="lg:col-span-2 bg-surface rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-5">
             <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">

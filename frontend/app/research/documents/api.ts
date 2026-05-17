@@ -1,14 +1,12 @@
 import { API_BASE_URL, parseSSEStream, type SSEEvent } from "../../lib/api";
 
-// Types
 
 export interface DocumentSummary {
   document_id: string;
   file_name: string | null;
-  created_at: string; // ISO date string from backend
+  created_at: string; 
 }
 
-// Fetch all documents
 
 export async function fetchDocuments(): Promise<DocumentSummary[]> {
   const res = await fetch(`${API_BASE_URL}/documents`);
@@ -18,7 +16,6 @@ export async function fetchDocuments(): Promise<DocumentSummary[]> {
   return res.json();
 }
 
-// Ingest a document (POST /ingest)
 
 /**
  * Uploads a file to the backend via POST /ingest.

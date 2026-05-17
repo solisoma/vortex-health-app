@@ -27,5 +27,6 @@ def get_db():
         db.close()
 
 def init_db():
-    from .models import DocumentTree, IngestionCheckpoint
+    # Import ALL models so Base.metadata knows about every table
+    from .models import DocumentTree, IngestionCheckpoint, Patient, DiagnosisSession, ResearchSession, ResearchResultRow, Cohort  # noqa: F401
     Base.metadata.create_all(bind=engine)
