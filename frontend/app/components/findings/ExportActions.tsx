@@ -18,7 +18,7 @@ function downloadBlob(content: string, filename: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-function exportCSV(resultData: ResearchResultData, sessionId: number) {
+export function exportCSV(resultData: ResearchResultData, sessionId: number) {
   const rows = resultData.data_table ?? [];
   if (rows.length === 0) return;
 
@@ -43,12 +43,12 @@ function exportCSV(resultData: ResearchResultData, sessionId: number) {
   downloadBlob(`${header}\n${body}`, `research_${sessionId}.csv`, "text/csv");
 }
 
-function exportJSON(resultData: ResearchResultData, sessionId: number) {
+export function exportJSON(resultData: ResearchResultData, sessionId: number) {
   const content = JSON.stringify(resultData, null, 2);
   downloadBlob(content, `research_${sessionId}.json`, "application/json");
 }
 
-function exportSummaryTxt(resultData: ResearchResultData, queryText: string, sessionId: number) {
+export function exportSummaryTxt(resultData: ResearchResultData, queryText: string, sessionId: number) {
   let content = `Research Report — Session #${sessionId}\n`;
   content += `${"=".repeat(50)}\n\n`;
   content += `QUERY: ${queryText}\n\n`;

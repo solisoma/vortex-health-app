@@ -1,5 +1,6 @@
 import sys
 import os
+import threading
 import uvicorn
 from datetime import datetime
 from typing import List, Optional, Dict, Any
@@ -40,7 +41,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -65,9 +66,17 @@ class IngestResponse(BaseModel):
     document_id: str
     message: str
 
+# Registries for cancellable background tasks
+_active_analyses: Dict[str, threading.Event] = {}
+_analyses_lock = threading.Lock()
+
+_active_ingests: Dict[str, threading.Event] = {}
+_ingests_lock = threading.Lock()
+
 class QueryRequest(BaseModel):
     query: str
     document_ids: List[str]
+    task_id: Optional[str] = None
 
 class DiagnoseRequest(BaseModel):
     patient_name: str
@@ -79,11 +88,16 @@ class CreateCohortRequest(BaseModel):
     name: str
     description: Optional[str] = None
     research_session_id: int
-    filter_criteria: Dict[str, Any]
+    filter_criteria: Any = []
+
+class UpdateCohortRequest(BaseModel):
+    name: str
+    filter_criteria: Any = []
 
 class PreviewCohortRequest(BaseModel):
     research_session_id: int
-    filter_criteria: Dict[str, Any]
+    filter_criteria: Any = []
+    exclusion_criteria: Any = []
 
 class DocumentSummary(BaseModel):
     document_id: str
@@ -106,6 +120,7 @@ class CohortSummary(BaseModel):
     name: str
     description: Optional[str]
     research_session_id: int
+    filter_criteria: Dict[str, Any] = {}
     created_at: datetime
 
 # ── Endpoints (Controllers) ───────────────────────────────────────────────────
@@ -123,7 +138,16 @@ def list_documents(db: Session = Depends(get_db)):
     ]
 
 @app.get("/documents/{document_id}/content", tags=["Documents"])
-def get_document_content(document_id: str, db: Session = Depends(get_db)):
+def get_document_content(document_id: str, page: int = None, db: Session = Depends(get_db)):
+    """Returns extracted plain text from the document. Pass ?page=N to get only that page's chunks."""
+    text = DocumentService.get_document_text(db, document_id, page=page)
+    if text is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return {"content": text}
+
+@app.get("/documents/{document_id}/raw", tags=["Documents"])
+def get_document_raw(document_id: str, db: Session = Depends(get_db)):
+    """Returns the original uploaded file for download."""
     file_path = DocumentService.get_document_file_path(db, document_id)
     if file_path is None:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -137,20 +161,46 @@ def get_document_metadata(document_id: str, db: Session = Depends(get_db)):
     return meta
 
 @app.post("/ingest", tags=["Documents"])
-def ingest_document(document_id: str = Form(...), n_value: int = Form(..., description="The maximum number of children per node during RAPTOR tree clustering"), file: UploadFile = File(...)):
+def ingest_document(
+    document_id: str = Form(...),
+    n_value: int = Form(..., description="The maximum number of children per node during RAPTOR tree clustering"),
+    file: UploadFile = File(...),
+    task_id: str = Form(default=""),
+):
     """
     Ingests a document (PDF, DOCX, TXT) with real-time progress streaming.
     Returns a stream of SSE events:
     - type: 'progress' (Current status)
     - type: 'result' (Final confirmation)
+    - type: 'cancelled' (If the task was cancelled)
     """
+    cancel_event = threading.Event()
+    if task_id:
+        with _ingests_lock:
+            _active_ingests[task_id] = cancel_event
+
+    def stream_and_cleanup():
+        try:
+            yield from DocumentService.ingest_document(document_id, n_value, file, cancel_event=cancel_event)
+        finally:
+            if task_id:
+                with _ingests_lock:
+                    _active_ingests.pop(task_id, None)
+
     try:
-        return StreamingResponse(
-            DocumentService.ingest_document(document_id, n_value, file),
-            media_type="text/event-stream"
-        )
+        return StreamingResponse(stream_and_cleanup(), media_type="text/event-stream")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/ingest/cancel/{task_id}", tags=["Documents"])
+def cancel_ingest(task_id: str):
+    """Signals a running ingestion to stop at its next checkpoint."""
+    with _ingests_lock:
+        event = _active_ingests.get(task_id)
+    if event:
+        event.set()
+        return {"cancelled": True}
+    return {"cancelled": False}
 
 @app.post("/query", tags=["Research"])
 def query_documents(request: QueryRequest, db: Session = Depends(get_db)):
@@ -160,13 +210,34 @@ def query_documents(request: QueryRequest, db: Session = Depends(get_db)):
     - type: 'action' (Tool usage)
     - type: 'result' (Final ResearchResponse)
     """
+    task_id = request.task_id or ""
+    cancel_event = threading.Event()
+    if task_id:
+        with _analyses_lock:
+            _active_analyses[task_id] = cancel_event
+
+    def stream_and_cleanup():
+        try:
+            yield from ResearchService.run_query(db, request.query, request.document_ids, cancel_event=cancel_event)
+        finally:
+            if task_id:
+                with _analyses_lock:
+                    _active_analyses.pop(task_id, None)
+
     try:
-        return StreamingResponse(
-            ResearchService.run_query(db, request.query, request.document_ids),
-            media_type="text/event-stream"
-        )
+        return StreamingResponse(stream_and_cleanup(), media_type="text/event-stream")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/query/cancel/{task_id}", tags=["Research"])
+def cancel_query(task_id: str):
+    """Signals a running analysis to stop at its next checkpoint."""
+    with _analyses_lock:
+        event = _active_analyses.get(task_id)
+    if event:
+        event.set()
+        return {"cancelled": True}
+    return {"cancelled": False}
 
 @app.post("/diagnose", tags=["Diagnosis"])
 def diagnose(request: DiagnoseRequest, db: Session = Depends(get_db)):
@@ -193,22 +264,44 @@ def create_cohort(request: CreateCohortRequest, db: Session = Depends(get_db)):
     )
     return CohortSummary(
         id=cohort.id, name=cohort.name, description=cohort.description,
-        research_session_id=cohort.research_session_id, created_at=cohort.created_at
+        research_session_id=cohort.research_session_id,
+        filter_criteria=cohort.filter_criteria or {},
+        created_at=cohort.created_at
+    )
+
+@app.put("/cohorts/{cohort_id}", response_model=CohortSummary, tags=["Cohorts"])
+def update_cohort(cohort_id: int, request: UpdateCohortRequest, db: Session = Depends(get_db)):
+    cohort = CohortService.update_cohort(db, cohort_id, request.name, request.filter_criteria)
+    if not cohort:
+        raise HTTPException(status_code=404, detail="Cohort not found")
+    return CohortSummary(
+        id=cohort.id, name=cohort.name, description=cohort.description,
+        research_session_id=cohort.research_session_id,
+        filter_criteria=cohort.filter_criteria or {},
+        created_at=cohort.created_at
     )
 
 @app.post("/cohorts/preview", tags=["Cohorts"])
 def preview_cohort(request: PreviewCohortRequest, db: Session = Depends(get_db)):
-    return CohortService.preview_cohort(db, request.research_session_id, request.filter_criteria)
+    return CohortService.preview_cohort(db, request.research_session_id, request.filter_criteria, request.exclusion_criteria)
 
 @app.get("/cohorts", response_model=List[CohortSummary], tags=["Cohorts"])
 def list_cohorts(db: Session = Depends(get_db)):
     rows = CohortService.list_cohorts(db)
     return [
         CohortSummary(
-            id=r.id, name=r.name, description=r.description, 
-            research_session_id=r.research_session_id, created_at=r.created_at
+            id=r.id, name=r.name, description=r.description,
+            research_session_id=r.research_session_id,
+            filter_criteria=r.filter_criteria or {},
+            created_at=r.created_at
         ) for r in rows
     ]
+
+@app.delete("/cohorts/{cohort_id}", tags=["Cohorts"])
+def delete_cohort(cohort_id: int, db: Session = Depends(get_db)):
+    if CohortService.delete_cohort(db, cohort_id):
+        return {"message": "Cohort deleted"}
+    raise HTTPException(status_code=404, detail="Cohort not found")
 
 @app.get("/cohorts/{cohort_id}/summary", tags=["Cohorts"])
 def get_cohort_summary(cohort_id: int, db: Session = Depends(get_db)):
@@ -261,8 +354,8 @@ def get_research_session(session_id: int, db: Session = Depends(get_db)):
     }
 
 @app.get("/research/{session_id}/findings", tags=["History"])
-def get_research_findings(session_id: int, page: int = 1, size: int = 20, db: Session = Depends(get_db)):
-    return ResearchService.get_findings_paginated(db, session_id, page, size)
+def get_research_findings(session_id: int, page: int = 1, size: int = 20, page_size: Optional[int] = None, db: Session = Depends(get_db)):
+    return ResearchService.get_findings_paginated(db, session_id, page, page_size or size)
 
 @app.get("/research/{session_id}/schema", tags=["History"])
 def get_research_schema(session_id: int, db: Session = Depends(get_db)):

@@ -1,0 +1,59 @@
+VORTEX HEALTH APP - BACKEND INTEGRATION STATUS REPORT
+=====================================================
+Date: 2026-05-04
+Subject: Citation Viewer & Cohort Builder Integration Gaps
+
+SUMMARY
+-------
+Both the Citation Viewer (/research/citations) and Cohort Builder (/research/cohort) are currently 100% static on the frontend. While the backend DB models (SQLAlchemy) already store the raw data, several specialized API endpoints are required to serve this data in the format the UI expects.
+
+-------------------------------------------------------------------------------
+1. CITATION VIEWER PAGE (/research/citations)
+-------------------------------------------------------------------------------
+
+STATUS: MOCKED (Frontend is static)
+
+[AVAILABLE IN BACKEND]
+- Research History Listing (GET /history/research)
+- Basic document listing (GET /documents)
+- Raw citation data embedded in ResearchResponse JSON
+
+[MISSING IN BACKEND - REQUIRED FOR INTEGRATION]
+- GET /research/{session_id}
+  Retrieve the full research session details and stored result JSON.
+- GET /research/{session_id}/findings?page=N
+  Paginated access to individual patient findings + linked citations for carousel navigation.
+- GET /documents/{document_id}/content
+  Serve document text or PDF stream for the document preview panel.
+- GET /documents/{document_id}/metadata
+  Metadata like total pages, file size, and upload info for the preview toolbar.
+
+-------------------------------------------------------------------------------
+2. COHORT BUILDER PAGE (/research/cohort)
+-------------------------------------------------------------------------------
+
+STATUS: MOCKED (Frontend is static)
+
+[AVAILABLE IN BACKEND]
+- Create/List Cohorts (POST/GET /cohorts)
+- Basic cohort data retrieval (GET /cohorts/{id}/data)
+- Filter logic (Exact match, ranges, IN clauses) in CohortService
+
+[MISSING IN BACKEND - REQUIRED FOR INTEGRATION]
+- POST /cohorts/preview
+  Preview results (count + sample rows) based on filters WITHOUT saving the cohort record.
+- GET /cohorts/{id}/summary
+  Aggregated statistics for the filtered cohort (Gender split, Average age, Age distribution percentages).
+- GET /cohorts/{id}/data (Enhancement)
+  Add support for server-side pagination, search, and sorting.
+- GET /research/{session_id}/schema
+  Discover available data fields (keys) in the JSON results to populate "Add Criteria" dropdowns dynamically.
+- GET /cohorts/{id}/export?format=csv|xlsx
+  Server-side generation of downloadable cohort reports.
+
+-------------------------------------------------------------------------------
+RECOMMENDED NEXT STEPS
+-------------------------------------------------------------------------------
+1. Implement the 'GET /research/{session_id}' and 'findings' endpoints to unlock the Citation Viewer.
+2. Implement the 'summary' and 'schema' endpoints to unlock the Cohort Builder logic.
+3. Replace 'use client' mock states in React with TanStack Query or native fetch() calls.

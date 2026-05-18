@@ -10,18 +10,18 @@ class Ingestor:
     """
     
     @staticmethod
-    def process_file(document_id: str, file_path: str, n_value: Optional[int] = None) -> Generator[str, None, Branch]:
+    def process_file(document_id: str, file_path: str, n_value: Optional[int] = None, cancel_event=None) -> Generator[str, None, Branch]:
         """
         Determines the file type and executes the corresponding stateful parsing pipeline with progress streaming.
         """
         ext = file_path.lower()
-        
+
         if ext.endswith('.pdf'):
-            parser = StatefulDocumentParser(document_id, file_path)
+            parser = StatefulDocumentParser(document_id, file_path, cancel_event=cancel_event)
             return (yield from parser.process_document_statefully(extractor_func=extract_pdf_pages, n_value=n_value))
-            
+
         elif ext.endswith(('.docx', '.doc')):
-            parser = StatefulDocumentParser(document_id, file_path)
+            parser = StatefulDocumentParser(document_id, file_path, cancel_event=cancel_event)
             return (yield from parser.process_document_statefully(extractor_func=extract_docx_pages, n_value=n_value))
             
         elif ext.endswith(('.mp4', '.avi', '.mov', '.mkv', '.mp3', '.wav', '.m4a')):

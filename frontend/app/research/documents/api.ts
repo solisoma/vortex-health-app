@@ -28,15 +28,19 @@ export async function* ingestDocument(
   documentId: string,
   file: File,
   nValue: number = 5,
+  signal?: AbortSignal,
+  taskId?: string,
 ): AsyncGenerator<SSEEvent> {
   const formData = new FormData();
   formData.append("document_id", documentId);
   formData.append("n_value", nValue.toString());
   formData.append("file", file);
+  if (taskId) formData.append("task_id", taskId);
 
   const res = await fetch(`${API_BASE_URL}/ingest`, {
     method: "POST",
     body: formData,
+    signal,
   });
 
   if (!res.ok) {

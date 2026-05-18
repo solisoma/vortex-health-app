@@ -51,6 +51,7 @@ export interface AnalysisConfig {
 export interface QueryRequest {
   query: string;
   document_ids: string[];
+  task_id?: string;
 }
 
 export interface Citation {

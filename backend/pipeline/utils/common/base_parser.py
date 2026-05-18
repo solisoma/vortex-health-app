@@ -1,3 +1,4 @@
+import threading
 from typing import List, Optional
 from pipeline.ingestion_models import Branch
 from pipeline.tree_builder import TreeBuilder
@@ -6,12 +7,13 @@ from pipeline.utils.storage.storage_manager import StorageManager
 
 class BaseStatefulParser:
     """Base class for parsers that maintain state and checkpoints during processing."""
-    
-    def __init__(self, document_id: str, file_path: str, checkpoint_suffix: str = ""):
+
+    def __init__(self, document_id: str, file_path: str, checkpoint_suffix: str = "", cancel_event: threading.Event = None):
         self.document_id = document_id
         self.file_path = file_path
         self.checkpoint_suffix = checkpoint_suffix
         self.tree_builder = TreeBuilder(document_id=document_id)
+        self._cancel_event: threading.Event = cancel_event or threading.Event()
 
     def _save_checkpoint(self, completed_pages: int, branches: List[Branch], last_header: str):
         """Persist parsed branches after each page so we can resume on crash."""

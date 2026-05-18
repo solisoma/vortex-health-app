@@ -19,23 +19,122 @@ class CohortService:
         return cohort
 
     @staticmethod
+    def update_cohort(db: Session, cohort_id: int, name: str, filter_criteria: dict):
+        cohort = db.query(Cohort).filter(Cohort.id == cohort_id).first()
+        if not cohort:
+            return None
+        cohort.name = name
+        cohort.filter_criteria = filter_criteria
+        db.commit()
+        db.refresh(cohort)
+        return cohort
+
+    @staticmethod
+    def delete_cohort(db: Session, cohort_id: int) -> bool:
+        cohort = db.query(Cohort).filter(Cohort.id == cohort_id).first()
+        if not cohort:
+            return False
+        db.delete(cohort)
+        db.commit()
+        return True
+
+    @staticmethod
     def list_cohorts(db: Session):
         return db.query(Cohort).order_by(Cohort.created_at.desc()).all()
 
     @staticmethod
-    def _build_filter_query(db: Session, session_id: int, filters: dict):
-        query = db.query(ResearchResultRow).filter(ResearchResultRow.session_id == session_id)
-        for key, value in filters.items():
-            if isinstance(value, dict):
+    def _apply_criteria(query, filters, negate: bool = False):
+        from sqlalchemy import not_
+        # Normalize: accept list [{field,op,value}] or legacy dict {field: {op,value}}
+        if isinstance(filters, list):
+            items = [(f["field"], {"op": f.get("op", "equals"), "value": f.get("value", "")})
+                     for f in filters if f.get("field")]
+        else:
+            items = list(filters.items())
+        for key, value in items:
+            if isinstance(value, dict) and "op" in value:
+                op = value.get("op", "equals")
+                val = value.get("value")
+                if op == "contains" and val is not None:
+                    cond = ResearchResultRow.data[key].as_string().contains(str(val))
+                elif op == "exists":
+                    cond = ResearchResultRow.data[key] != None
+                elif val is not None:
+                    cond = ResearchResultRow.data[key].as_string() == str(val)
+                else:
+                    continue
+                query = query.filter(not_(cond) if negate else cond)
+            elif isinstance(value, dict):
                 if "min" in value:
-                    query = query.filter(cast(ResearchResultRow.data[key].astext, String).cast(Integer) >= value["min"])
+                    cond = cast(ResearchResultRow.data[key].as_string(), Integer) >= value["min"]
+                    query = query.filter(not_(cond) if negate else cond)
                 if "max" in value:
-                    query = query.filter(cast(ResearchResultRow.data[key].astext, String).cast(Integer) <= value["max"])
+                    cond = cast(ResearchResultRow.data[key].as_string(), Integer) <= value["max"]
+                    query = query.filter(not_(cond) if negate else cond)
             elif isinstance(value, list):
-                query = query.filter(ResearchResultRow.data[key].astext.in_([str(v) for v in value]))
+                cond = ResearchResultRow.data[key].as_string().in_([str(v) for v in value])
+                query = query.filter(not_(cond) if negate else cond)
             else:
-                query = query.filter(ResearchResultRow.data[key].astext == str(value))
+                cond = ResearchResultRow.data[key].as_string() == str(value)
+                query = query.filter(not_(cond) if negate else cond)
         return query
+
+    @staticmethod
+    def _build_filter_query(db: Session, session_id: int, filters, exclusions=None):
+        query = db.query(ResearchResultRow).filter(ResearchResultRow.session_id == session_id)
+        query = CohortService._apply_criteria(query, filters)
+        if exclusions:
+            query = CohortService._apply_criteria(query, exclusions, negate=True)
+        return query
+
+    @staticmethod
+    def _compute_demographics(rows):
+        """Compute gender and age distribution from a list of ResearchResultRow objects."""
+        gender_counts = {"female": 0, "male": 0}
+        ages = []
+
+        for row in rows:
+            data = row.data or {}
+
+            gender = str(data.get("Gender") or data.get("gender") or "").strip().lower()
+            if gender in ("female", "f"):
+                gender_counts["female"] += 1
+            elif gender in ("male", "m"):
+                gender_counts["male"] += 1
+
+            age_val = data.get("Age") or data.get("age")
+            try:
+                ages.append(int(float(str(age_val))))
+            except (TypeError, ValueError):
+                pass
+
+        total = len(rows) or 1
+        age_buckets = {"18-30": 0, "31-45": 0, "46-60": 0, "60+": 0}
+        for age in ages:
+            if age <= 30:
+                age_buckets["18-30"] += 1
+            elif age <= 45:
+                age_buckets["31-45"] += 1
+            elif age <= 60:
+                age_buckets["46-60"] += 1
+            else:
+                age_buckets["60+"] += 1
+
+        age_total = len(ages) or 1
+
+        return {
+            "gender": {
+                "female": gender_counts["female"],
+                "male": gender_counts["male"],
+                "female_pct": round(gender_counts["female"] / total * 100),
+                "male_pct": round(gender_counts["male"] / total * 100),
+            },
+            "avg_age": round(sum(ages) / len(ages)) if ages else 0,
+            "age_distribution": {
+                k: {"count": v, "pct": round(v / age_total * 100)}
+                for k, v in age_buckets.items()
+            },
+        }
 
     @staticmethod
     def get_cohort_data(db: Session, cohort_id: int, page: int = 1, size: int = 50):
@@ -54,13 +153,18 @@ class CohortService:
         }
 
     @staticmethod
-    def preview_cohort(db: Session, session_id: int, filters: dict):
-        query = CohortService._build_filter_query(db, session_id, filters)
-        total = query.count()
-        sample = query.limit(5).all()
+    def preview_cohort(db: Session, session_id: int, filters, exclusions=None):
+        query = CohortService._build_filter_query(db, session_id, filters, exclusions)
+        all_rows = query.all()
+        total = len(all_rows)
+        sample = all_rows[:5]
+        summary = CohortService._compute_demographics(all_rows)
+
         return {
             "total": total,
-            "sample": [{"id": r.id, "label": r.label, "data": r.data} for r in sample]
+            "total_matches": total,
+            "sample": [{"id": r.id, "label": r.label, "data": r.data} for r in sample],
+            "summary": summary,
         }
 
     @staticmethod
@@ -69,40 +173,40 @@ class CohortService:
         if not cohort:
             return None
         query = CohortService._build_filter_query(db, cohort.research_session_id, cohort.filter_criteria)
-        total = query.count()
-        
         rows = query.all()
-        summary = {"total": total, "stats": {}}
+        total = len(rows)
+        summary = CohortService._compute_demographics(rows)
+
+        field_stats = {}
         for row in rows:
-            for k, v in row.data.items():
-                if k not in summary["stats"]:
-                    summary["stats"][k] = {}
+            for k, v in (row.data or {}).items():
+                if k not in field_stats:
+                    field_stats[k] = {}
                 v_str = str(v)
-                summary["stats"][k][v_str] = summary["stats"][k].get(v_str, 0) + 1
-        
-        return summary
+                field_stats[k][v_str] = field_stats[k].get(v_str, 0) + 1
+
+        return {"total": total, "stats": field_stats, "summary": summary}
 
     @staticmethod
     def export_cohort(db: Session, cohort_id: int, format: str = "csv"):
         cohort = db.query(Cohort).filter(Cohort.id == cohort_id).first()
         if not cohort:
             return None
-        
+
         query = CohortService._build_filter_query(db, cohort.research_session_id, cohort.filter_criteria)
         rows = query.all()
-        
+
         if format == "csv":
             output = io.StringIO()
             if not rows:
                 return output.getvalue()
-                
-            # Get all possible keys across the filtered rows to form the CSV headers
+
             keys = set()
             for r in rows:
                 if isinstance(r.data, dict):
                     keys.update(r.data.keys())
-            fieldnames = ["id", "label"] + list(keys)
-            
+            fieldnames = ["id", "label"] + sorted(keys)
+
             writer = csv.DictWriter(output, fieldnames=fieldnames)
             writer.writeheader()
             for r in rows:
@@ -110,7 +214,7 @@ class CohortService:
                 if isinstance(r.data, dict):
                     row_dict.update(r.data)
                 writer.writerow(row_dict)
-                
+
             return output.getvalue()
-            
+
         return None

@@ -1,7 +1,7 @@
 import { API_BASE_URL, parseSSEStream, type SSEEvent } from "../../lib/api";
 import type { DocumentSummary, QueryRequest } from "./types";
 
-// Fetch all documents 
+// Fetch all documents
 
 export async function fetchDocuments(): Promise<DocumentSummary[]> {
   const res = await fetch(`${API_BASE_URL}/documents`);
@@ -11,7 +11,7 @@ export async function fetchDocuments(): Promise<DocumentSummary[]> {
   return res.json();
 }
 
-// Run Analysis (POST /query) — SSE streaming 
+// Run Analysis (POST /query) — SSE streaming
 
 /**
  * Sends a research query to the backend, streaming SSE events.
@@ -19,11 +19,14 @@ export async function fetchDocuments(): Promise<DocumentSummary[]> {
  */
 export async function* runQuery(
   request: QueryRequest,
+  signal?: AbortSignal,
+  taskId?: string,
 ): AsyncGenerator<SSEEvent> {
   const res = await fetch(`${API_BASE_URL}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
+    body: JSON.stringify({ ...request, task_id: taskId }),
+    signal,
   });
 
   if (!res.ok) {

@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { Sidebar } from "../components/research-sidebar";
 import { Header } from "../components/research-header";
+import { BackgroundTasksProvider } from "../context/background-tasks";
+import TaskTray from "../components/TaskTray";
 
 const PAGE_TITLES: Record<string, { title: string; subtitle?: string }> = {
   "/research": { title: "Research Dashboard" },
@@ -46,11 +48,12 @@ export default function DashboardLayout({
   const pageInfo = PAGE_TITLES[pathname] ?? { title: "Research Dashboard" };
 
   return (
+    <BackgroundTasksProvider>
     <div className="min-h-screen bg-page-bg">
       {/* Desktop Sidebar — fixed to viewport */}
       <div
         className={clsx(
-          "hidden md:flex fixed top-0 left-0 h-screen z-40 transition-all duration-300",
+          "hidden md:flex fixed top-0 left-0 h-screen z-40 transition-all duration-300 no-print",
           collapsed ? "w-20" : "w-[260px]"
         )}
       >
@@ -89,15 +92,19 @@ export default function DashboardLayout({
       {/* Main content area — offset by sidebar width */}
       <div
         className={clsx(
-          "flex flex-col min-h-screen bg-[#F4F7FA] transition-all duration-300",
+          "flex flex-col min-h-screen bg-[#F4F7FA] transition-all duration-300 overflow-x-hidden",
           collapsed ? "md:ml-20" : "md:ml-[260px]"
         )}
       >
-        <Header onToggleSidebar={handleToggle} />
+        <div className="no-print">
+          <Header onToggleSidebar={handleToggle} />
+        </div>
         <main className="flex-1 p-8 overflow-y-auto no-scrollbar">
           {children}
         </main>
       </div>
+      <TaskTray />
     </div>
+    </BackgroundTasksProvider>
   );
 }

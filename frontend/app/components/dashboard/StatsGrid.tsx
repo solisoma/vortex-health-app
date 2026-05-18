@@ -1,13 +1,13 @@
 "use client";
 
-import { Users, FileText, FlaskConical, ShieldAlert } from "lucide-react";
+import { Users, FileText, ScanSearch, FolderOpen } from "lucide-react";
 import type { DashboardStat } from "../../research/dashboard/types";
 
 const STAT_ICONS = [
-  <Users key="users" className="w-6 h-6" />,
   <FileText key="docs" className="w-6 h-6" />,
-  <FlaskConical key="studies" className="w-6 h-6" />,
-  <ShieldAlert key="alerts" className="w-6 h-6" />,
+  <Users key="studies" className="w-6 h-6" />,
+  <ScanSearch key="analyzed" className="w-6 h-6" />,
+  <FolderOpen key="cohorts" className="w-6 h-6" />,
 ];
 
 interface StatsGridProps {
