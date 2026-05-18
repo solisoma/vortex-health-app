@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import FileDropZone from "../../components/upload/FileDropZone";
-import { fetchDocuments, type DocumentSummary } from "./api";
+import { fetchDocuments } from "./api";
 import { useBackgroundTasks } from "../../context/background-tasks";
 
 

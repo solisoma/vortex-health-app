@@ -15,7 +15,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-const API = "http://localhost:8000";
+import { API_BASE_URL } from "../../lib/api";
+
 const PAGE_SIZE = 20;
 
 export default function CohortBuilderPage() {
@@ -56,7 +57,7 @@ export default function CohortBuilderPage() {
 
   // Load research history
   useEffect(() => {
-    fetch(`${API}/history/research`)
+    fetch(`${API_BASE_URL}/history/research`)
       .then(r => r.json())
       .then(data => {
         const sess = Array.isArray(data) ? data : [];
@@ -72,7 +73,7 @@ export default function CohortBuilderPage() {
     setSavedCohortId(null);
     setSavedCohortName("");
     setStep(1);
-    fetch(`${API}/research/${selectedSession}/schema`)
+    fetch(`${API_BASE_URL}/research/${selectedSession}/schema`)
       .then(r => r.json())
       .then(data => setSchema(Array.isArray(data) ? data : []))
       .catch(() => setSchema([]));
@@ -87,7 +88,7 @@ export default function CohortBuilderPage() {
     const exclusionCriteria = exclusions
       .filter(f => f.field)
       .map(f => ({ field: f.field, op: f.operator || "equals", value: f.value || "" }));
-    fetch(`${API}/cohorts/preview`, {
+    fetch(`${API_BASE_URL}/cohorts/preview`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -111,7 +112,7 @@ export default function CohortBuilderPage() {
 
   // Load full results for step 2
   const loadFullResults = useCallback(async (cohortId: number, page: number) => {
-    const res = await fetch(`${API}/cohorts/${cohortId}/data?page=${page}&size=${PAGE_SIZE}`);
+    const res = await fetch(`${API_BASE_URL}/cohorts/${cohortId}/data?page=${page}&size=${PAGE_SIZE}`);
     const data = await res.json();
     setFullResults(data.items || []);
     setReviewTotal(data.total || 0);
@@ -140,7 +141,7 @@ export default function CohortBuilderPage() {
     setShowCreateModal(false);
     setSaveStatus("saving");
     try {
-      const res = await fetch(`${API}/cohorts`, {
+      const res = await fetch(`${API_BASE_URL}/cohorts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -178,7 +179,7 @@ export default function CohortBuilderPage() {
     setSaveStatus("saving");
     setShowSaveModal(false);
     try {
-      const res = await fetch(`${API}/cohorts/${savedCohortId}`, {
+      const res = await fetch(`${API_BASE_URL}/cohorts/${savedCohortId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: savedCohortName, filter_criteria: buildFilterArray() }),
@@ -209,12 +210,12 @@ export default function CohortBuilderPage() {
   const exportCohort = async () => {
     let cohortId = savedCohortId;
     if (!cohortId) cohortId = await createNewCohort();
-    if (cohortId) window.open(`${API}/cohorts/${cohortId}/export?format=csv`, "_blank");
+    if (cohortId) window.open(`${API_BASE_URL}/cohorts/${cohortId}/export?format=csv`, "_blank");
   };
 
   // Open Load Cohort panel
   const openLoadPanel = async () => {
-    const res = await fetch(`${API}/cohorts`);
+    const res = await fetch(`${API_BASE_URL}/cohorts`);
     const data = await res.json();
     setSavedCohorts(Array.isArray(data) ? data : []);
     setShowLoadPanel(true);
@@ -223,7 +224,7 @@ export default function CohortBuilderPage() {
   // Delete a saved cohort (called after confirmation)
   const handleDeleteCohort = async (cohortId: number) => {
     try {
-      const res = await fetch(`${API}/cohorts/${cohortId}`, { method: "DELETE" });
+      const res = await fetch(`${API_BASE_URL}/cohorts/${cohortId}`, { method: "DELETE" });
       if (!res.ok) return;
       setSavedCohorts(prev => prev.filter(c => c.id !== cohortId));
       setConfirmDeleteCohortId(null);

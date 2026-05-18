@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle, GroupIcon, NotebookIcon, SearchCheck, User2, Users2 } from "lucide-react";
+import { CheckCircle, NotebookIcon, SearchCheck, Users2 } from "lucide-react";
 import type { SummaryStats } from "../../research/studies/types";
 
 interface NarrativeSummaryProps {

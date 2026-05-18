@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { Sidebar } from "../components/research-sidebar";
 import { Header } from "../components/research-header";
@@ -17,7 +16,6 @@ export default function ResearchLayoutClient({
   userName: string;
   userRole: string;
 }) {
-  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
