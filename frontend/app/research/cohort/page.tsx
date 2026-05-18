@@ -27,6 +27,8 @@ export default function CohortBuilderPage() {
   // Criteria
   const [filters, setFilters] = useState<any[]>([]);
   const [exclusions, setExclusions] = useState<any[]>([]);
+  const [filtersMode, setFiltersMode] = useState<"AND" | "OR">("AND");
+  const [exclusionsMode, setExclusionsMode] = useState<"AND" | "OR">("AND");
 
   // Step 1 preview
   const [results, setResults] = useState<any[]>([]);
@@ -92,6 +94,8 @@ export default function CohortBuilderPage() {
         research_session_id: selectedSession,
         filter_criteria: filterCriteria,
         exclusion_criteria: exclusionCriteria,
+        filter_mode: filtersMode,
+        exclusion_mode: exclusionsMode,
       }),
     })
       .then(r => r.json())
@@ -101,7 +105,7 @@ export default function CohortBuilderPage() {
         setPreviewSummary(data.summary || null);
       })
       .catch(() => setResults([]));
-  }, [selectedSession, filters, exclusions]);
+  }, [selectedSession, filters, exclusions, filtersMode, exclusionsMode]);
 
   useEffect(() => { updatePreview(); }, [updatePreview]);
 
@@ -526,7 +530,7 @@ export default function CohortBuilderPage() {
                     <div className="flex items-center gap-3 mb-4">
                       <div className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
                       <span className="text-xs font-bold text-slate-800">Inclusion Criteria</span>
-                      <span className="text-xs text-slate-400 ml-1">All must match (AND)</span>
+                      <ModeToggle mode={filtersMode} onChange={setFiltersMode} />
                     </div>
                     <div className="flex flex-col gap-3">
                       {filters.map((f, i) => (
@@ -553,7 +557,7 @@ export default function CohortBuilderPage() {
                     <div className="flex items-center gap-3 mb-4">
                       <div className="w-2.5 h-2.5 rounded-full bg-[#EF4444]" />
                       <span className="text-xs font-bold text-slate-800">Exclusion Criteria</span>
-                      <span className="text-xs text-slate-400 ml-1">Matched patients are removed</span>
+                      <ModeToggle mode={exclusionsMode} onChange={setExclusionsMode} color="red" />
                     </div>
                     <div className="flex flex-col gap-3">
                       {exclusions.map((f, i) => (
@@ -875,6 +879,43 @@ function LegendItem({ color, label, val }: { color: string; label: string; val: 
         <span className="text-[11px] font-medium text-slate-600">{label}</span>
       </div>
       <span className="text-[11px] font-bold text-slate-800">{val}</span>
+    </div>
+  );
+}
+
+function ModeToggle({
+  mode,
+  onChange,
+  color = "green",
+}: {
+  mode: "AND" | "OR";
+  onChange: (m: "AND" | "OR") => void;
+  color?: "green" | "red";
+}) {
+  const activeClass =
+    color === "red"
+      ? "bg-red-500 text-white shadow-sm"
+      : "bg-[#10B981] text-white shadow-sm";
+  const inactiveClass = "text-slate-400 hover:text-slate-600";
+  const label = mode === "AND" ? "All must match" : "Any must match";
+
+  return (
+    <div className="flex items-center gap-2 ml-1">
+      <div className="flex items-center gap-0.5 bg-slate-100 rounded-lg p-0.5">
+        <button
+          onClick={() => onChange("AND")}
+          className={`px-2.5 py-1 rounded-md text-[10px] font-black transition-all ${mode === "AND" ? activeClass : inactiveClass}`}
+        >
+          AND
+        </button>
+        <button
+          onClick={() => onChange("OR")}
+          className={`px-2.5 py-1 rounded-md text-[10px] font-black transition-all ${mode === "OR" ? activeClass : inactiveClass}`}
+        >
+          OR
+        </button>
+      </div>
+      <span className="text-[10px] text-slate-400">{label}</span>
     </div>
   );
 }

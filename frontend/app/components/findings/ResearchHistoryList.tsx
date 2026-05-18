@@ -58,10 +58,13 @@ export default function ResearchHistoryList({
           const isConfirming = item.id === confirmDeleteId;
 
           return (
-            <button
+            <div
               key={item.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectSession(item.id)}
-              className={`relative group flex-shrink-0 w-64 text-left rounded-xl border px-4 py-3 
+              onKeyDown={(e) => e.key === "Enter" && onSelectSession(item.id)}
+              className={`relative group flex-shrink-0 w-64 text-left rounded-xl border px-4 py-3 cursor-pointer
                 transition-all duration-200 hover:shadow-md
                 ${
                   isActive
@@ -151,7 +154,7 @@ export default function ResearchHistoryList({
                   </button>
                 )}
               </div>
-            </button>
+            </div>
           );
         })}
       </div>
