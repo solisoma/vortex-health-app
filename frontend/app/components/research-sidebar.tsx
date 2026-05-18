@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   Home,
   NotebookPen,
@@ -22,6 +23,14 @@ import {
   Search,
 } from "lucide-react";
 import clsx from "clsx";
+import { logoutAction } from "../actions/auth";
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 const navItems = [
   { name: "Dashboard", href: "/research", icon: Home },
@@ -37,13 +46,20 @@ export const Sidebar = ({
   mobile = false,
   onClose,
   onCollapse,
+  userName = "",
+  userRole = "",
 }: {
   collapsed: boolean;
   mobile?: boolean;
   onClose?: () => void;
   onCollapse?: () => void;
+  userName?: string;
+  userRole?: string;
 }) => {
   const pathname = usePathname();
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const initials = getInitials(userName);
+  const displayRole = userRole ? userRole.charAt(0).toUpperCase() + userRole.slice(1) : "Researcher";
 
   return (
     <aside
@@ -125,29 +141,47 @@ export const Sidebar = ({
           )}
         >
           <div className="relative shrink-0">
-            <div className="w-10 h-10 rounded-full border-2 border-white/10 overflow-hidden shadow-sm">
-              <img
-                src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&h=100&fit=crop"
-                alt="Sarah"
-                className="w-full h-full object-cover"
-              />
+            <div className="w-10 h-10 rounded-full border-2 border-white/10 bg-[#1565C0] flex items-center justify-center shadow-sm">
+              <span className="text-xs font-black text-white">{initials}</span>
             </div>
             <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-[#10B981] border-2 border-[#0A1E42] rounded-full" />
           </div>
           {(!collapsed || mobile) && (
             <div className="flex-1 min-w-0">
               <p className="text-[12px] font-black text-white truncate">
-                Dr. Sarah Johnson
+                {userName || "User"}
               </p>
               <p className="text-[10px] font-bold text-white/40 truncate">
-                Researcher
+                {displayRole}
               </p>
             </div>
           )}
           {(!collapsed || mobile) && (
-            <button className="text-white/20 hover:text-red-400 transition-colors">
-              <LogOut size={14} />
-            </button>
+            confirmingLogout ? (
+              <div className="flex items-center gap-1.5">
+                <form action={logoutAction}>
+                  <button
+                    type="submit"
+                    className="text-[10px] font-black text-red-400 hover:text-red-300 transition-colors px-1.5 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20"
+                  >
+                    Yes
+                  </button>
+                </form>
+                <button
+                  onClick={() => setConfirmingLogout(false)}
+                  className="text-[10px] font-black text-white/40 hover:text-white/70 transition-colors px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10"
+                >
+                  No
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmingLogout(true)}
+                className="text-white/20 hover:text-red-400 transition-colors"
+              >
+                <LogOut size={14} />
+              </button>
+            )
           )}
         </div>
 

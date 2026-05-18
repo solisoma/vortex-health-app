@@ -28,7 +28,7 @@ def get_db():
 
 def init_db():
     # Import ALL models so Base.metadata knows about every table
-    from .models import DocumentTree, IngestionCheckpoint, Patient, DiagnosisSession, ResearchSession, ResearchResultRow, Cohort  # noqa: F401
+    from .models import DocumentTree, IngestionCheckpoint, Patient, DiagnosisSession, ResearchSession, ResearchResultRow, Cohort, User  # noqa: F401
     Base.metadata.create_all(bind=engine)
     _apply_migrations()
 
