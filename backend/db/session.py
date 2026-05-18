@@ -36,10 +36,20 @@ def _apply_migrations():
     """Add missing columns to existing tables without dropping data."""
     from sqlalchemy import text, inspect
     inspector = inspect(engine)
+    dialect = engine.dialect.name
     with engine.connect() as conn:
         # diagnosis_sessions.patient_id
         if "diagnosis_sessions" in inspector.get_table_names():
             cols = [c["name"] for c in inspector.get_columns("diagnosis_sessions")]
             if "patient_id" not in cols:
                 conn.execute(text("ALTER TABLE diagnosis_sessions ADD COLUMN patient_id INTEGER REFERENCES patients(id)"))
+                conn.commit()
+            # Legacy denormalized column — name lives on patients; drop to match ORM
+            if "patient_name" in cols:
+                if dialect == "sqlite":
+                    # Legacy ix from SQLAlchemy `index=True`; SQLite fails DROP COLUMN unless this is gone first.
+                    conn.execute(text("DROP INDEX IF EXISTS ix_diagnosis_sessions_patient_name"))
+                    conn.execute(text("ALTER TABLE diagnosis_sessions DROP COLUMN patient_name"))
+                else:
+                    conn.execute(text("ALTER TABLE diagnosis_sessions DROP COLUMN IF EXISTS patient_name"))
                 conn.commit()

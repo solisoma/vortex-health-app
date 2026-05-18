@@ -19,8 +19,7 @@ import {
 import { useBackgroundTasks } from "../context/background-tasks";
 import type { BackgroundTask } from "../context/background-tasks";
 import { logoutAction } from "../actions/auth";
-
-const API = "http://localhost:8000";
+import { API_BASE_URL } from "../lib/api";
 
 type SearchItem = {
   type: "document" | "study";
@@ -106,8 +105,8 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
     }
     setIsLoadingSearch(true);
     Promise.all([
-      fetch(`${API}/documents`).then((r) => r.json()).catch(() => []),
-      fetch(`${API}/history/research`).then((r) => r.json()).catch(() => []),
+      fetch(`${API_BASE_URL}/documents`).then((r) => r.json()).catch(() => []),
+      fetch(`${API_BASE_URL}/history/research`).then((r) => r.json()).catch(() => []),
     ]).then(([docs, studies]) => {
       const items: SearchItem[] = [
         ...(Array.isArray(docs) ? docs : []).map((d: any) => ({
@@ -335,6 +334,7 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
                       Quick Links
                     </p>
                     {[
+                      { href: "/", label: "Vortex Health (landing)" },
                       { href: "/research/upload", label: "Analyze Documents" },
                       { href: "/research/documents", label: "Document Library" },
                       { href: "/research/studies", label: "View Studies" },
