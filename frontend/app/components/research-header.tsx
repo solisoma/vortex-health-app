@@ -47,7 +47,7 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
   const router = useRouter();
   const { tasks, dismissTask } = useBackgroundTasks();
 
-  // ── Search ────────────────────────────────────────────────────────────────
+  //  Search
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [allItems, setAllItems] = useState<SearchItem[]>([]);
@@ -55,11 +55,11 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // ── Notifications ─────────────────────────────────────────────────────────
+  //  Notifications 
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
-  // ── Help ──────────────────────────────────────────────────────────────────
+  //  Help
   const [helpOpen, setHelpOpen] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +68,7 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
     (t) => t.status === "done" || t.status === "error" || t.status === "cancelled"
   );
 
-  // ── Global keyboard shortcuts ─────────────────────────────────────────────
+  //  Global keyboard shortcuts 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === "/" || e.key === "k")) {
@@ -97,7 +97,7 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // ── Load search data when modal opens ────────────────────────────────────
+  //  Load search data when modal opens 
   useEffect(() => {
     if (!searchOpen) {
       setSearchQuery("");
@@ -164,7 +164,7 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
     setActiveIdx(0);
   }, [searchQuery]);
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  //  Helpers 
   const taskIcon = (task: BackgroundTask) => {
     if (task.status === "done")
       return <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />;
@@ -183,7 +183,7 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
     return kind;
   };
 
-  // ── Render ─────────────────────────────────────────────────────────────────
+  // Render
   return (
     <>
       <header className="h-16 w-full px-8 flex items-center justify-between border-b border-slate-100 bg-white sticky top-0 z-30">
