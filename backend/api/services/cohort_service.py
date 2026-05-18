@@ -43,15 +43,18 @@ class CohortService:
         return db.query(Cohort).order_by(Cohort.created_at.desc()).all()
 
     @staticmethod
-    def _apply_criteria(query, filters, negate: bool = False):
-        from sqlalchemy import not_
+    def _apply_criteria(query, filters, negate: bool = False, match_mode: str = "AND"):
+        from sqlalchemy import not_, or_
         # Normalize: accept list [{field,op,value}] or legacy dict {field: {op,value}}
         if isinstance(filters, list):
             items = [(f["field"], {"op": f.get("op", "equals"), "value": f.get("value", "")})
                      for f in filters if f.get("field")]
         else:
             items = list(filters.items())
+
+        conditions = []
         for key, value in items:
+            cond = None
             if isinstance(value, dict) and "op" in value:
                 op = value.get("op", "equals")
                 val = value.get("value")
@@ -61,30 +64,46 @@ class CohortService:
                     cond = ResearchResultRow.data[key] != None
                 elif val is not None:
                     cond = ResearchResultRow.data[key].as_string() == str(val)
-                else:
-                    continue
-                query = query.filter(not_(cond) if negate else cond)
             elif isinstance(value, dict):
                 if "min" in value:
                     cond = cast(ResearchResultRow.data[key].as_string(), Integer) >= value["min"]
-                    query = query.filter(not_(cond) if negate else cond)
+                    conditions.append(not_(cond) if negate else cond)
                 if "max" in value:
                     cond = cast(ResearchResultRow.data[key].as_string(), Integer) <= value["max"]
-                    query = query.filter(not_(cond) if negate else cond)
+                    conditions.append(not_(cond) if negate else cond)
+                continue
             elif isinstance(value, list):
                 cond = ResearchResultRow.data[key].as_string().in_([str(v) for v in value])
-                query = query.filter(not_(cond) if negate else cond)
             else:
                 cond = ResearchResultRow.data[key].as_string() == str(value)
-                query = query.filter(not_(cond) if negate else cond)
+
+            if cond is not None:
+                conditions.append(not_(cond) if negate else cond)
+
+        if not conditions:
+            return query
+
+        if match_mode == "OR":
+            query = query.filter(or_(*conditions))
+        else:
+            for cond in conditions:
+                query = query.filter(cond)
+
         return query
 
     @staticmethod
-    def _build_filter_query(db: Session, session_id: int, filters, exclusions=None):
+    def _build_filter_query(
+        db: Session,
+        session_id: int,
+        filters,
+        exclusions=None,
+        filter_mode: str = "AND",
+        exclusion_mode: str = "AND",
+    ):
         query = db.query(ResearchResultRow).filter(ResearchResultRow.session_id == session_id)
-        query = CohortService._apply_criteria(query, filters)
+        query = CohortService._apply_criteria(query, filters, match_mode=filter_mode)
         if exclusions:
-            query = CohortService._apply_criteria(query, exclusions, negate=True)
+            query = CohortService._apply_criteria(query, exclusions, negate=True, match_mode=exclusion_mode)
         return query
 
     @staticmethod
@@ -153,8 +172,17 @@ class CohortService:
         }
 
     @staticmethod
-    def preview_cohort(db: Session, session_id: int, filters, exclusions=None):
-        query = CohortService._build_filter_query(db, session_id, filters, exclusions)
+    def preview_cohort(
+        db: Session,
+        session_id: int,
+        filters,
+        exclusions=None,
+        filter_mode: str = "AND",
+        exclusion_mode: str = "AND",
+    ):
+        query = CohortService._build_filter_query(
+            db, session_id, filters, exclusions, filter_mode, exclusion_mode
+        )
         all_rows = query.all()
         total = len(all_rows)
         sample = all_rows[:5]

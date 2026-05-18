@@ -41,9 +41,11 @@ app = FastAPI(
     },
 )
 
+_allowed_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -100,6 +102,8 @@ class PreviewCohortRequest(BaseModel):
     research_session_id: int
     filter_criteria: Any = []
     exclusion_criteria: Any = []
+    filter_mode: str = "AND"
+    exclusion_mode: str = "AND"
 
 class DocumentSummary(BaseModel):
     document_id: str
@@ -122,7 +126,7 @@ class CohortSummary(BaseModel):
     name: str
     description: Optional[str]
     research_session_id: int
-    filter_criteria: Dict[str, Any] = {}
+    filter_criteria: Any = {}
     created_at: datetime
 
 class RegisterRequest(BaseModel):
@@ -311,7 +315,14 @@ def update_cohort(cohort_id: int, request: UpdateCohortRequest, db: Session = De
 
 @app.post("/cohorts/preview", tags=["Cohorts"])
 def preview_cohort(request: PreviewCohortRequest, db: Session = Depends(get_db)):
-    return CohortService.preview_cohort(db, request.research_session_id, request.filter_criteria, request.exclusion_criteria)
+    return CohortService.preview_cohort(
+        db,
+        request.research_session_id,
+        request.filter_criteria,
+        request.exclusion_criteria,
+        request.filter_mode,
+        request.exclusion_mode,
+    )
 
 @app.get("/cohorts", response_model=List[CohortSummary], tags=["Cohorts"])
 def list_cohorts(db: Session = Depends(get_db)):
