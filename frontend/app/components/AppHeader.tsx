@@ -19,7 +19,7 @@ export function NavHeader({ onNavigate }: NavHeaderProps) {
   return (
     <header className="fixed top-0 inset-x-0 z-50 bg-nav-blue text-white shadow-lg">
       <div className="px-4 py-3.5 flex items-center justify-between max-w-2xl mx-auto">
-        <button onClick={() => nav("/home")} className="flex items-center gap-2">
+        <button onClick={() => nav("/")} className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-base">⚕️</div>
           <span className="font-bold tracking-tight text-sm md:text-base">Vortex Health AI</span>
         </button>
@@ -43,6 +43,7 @@ export function NavHeader({ onNavigate }: NavHeaderProps) {
       <div className={`overflow-hidden transition-all duration-300 ease-in-out ${open ? "max-h-72 opacity-100" : "max-h-0 opacity-0"}`}>
         <div className="border-t border-white/10 px-4 pb-4 pt-2 flex flex-col gap-1 max-w-2xl mx-auto">
           {[
+            { label: "🌐  Landing page", path: "/" },
             { label: "🏠  Home", path: "/home" },
             { label: "📁  Patient Documents", path: "/home/documents" },
             { label: "📋  Patient Records", path: "/home/records" },

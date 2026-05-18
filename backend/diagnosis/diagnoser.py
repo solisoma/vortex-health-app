@@ -10,6 +10,46 @@ from retrieval.retriever import DocumentRetriever
 
 load_dotenv(override=True)
 
+
+_SYSTEM_WITH_DOCUMENTS = (
+    "You are a clinical decision-support agent specializing in longitudinal patient analysis. "
+    "Analyze current symptoms and prepare a structured DiagnosisResponse. "
+    "\n\nWhen documents are attached:\n"
+    "1. They may be prior medical records, research, or clinical guidelines.\n"
+    "2. Use 'search_library' to find historical patterns, labs, or past treatments.\n"
+    "3. Compare current symptoms to that evidence when it helps.\n"
+    "4. Justify conclusions with record-specific evidence when available."
+)
+
+
+_SYSTEM_WITHOUT_DOCUMENTS = (
+    "You are a clinical decision-support assistant for clinicians. "
+    "No documents or longitudinal records are attached for this encounter. "
+    "Base your reasoning only on the symptom description (and image if provided). "
+    "Do not ask the user to upload records or delay with preambles—downstream output must be a full "
+    "DiagnosisResponse. Note limitations of a cross-sectional view in severity_note or context_note fields."
+)
+
+
+def _messages_for_diagnosis_json(messages: list) -> list:
+    """Keep system + user and only tool-calling turns; drop long prose-only assistant replies."""
+    if len(messages) < 2:
+        return list(messages)
+    out = [messages[0], messages[1]]
+    for item in messages[2:]:
+        if isinstance(item, dict):
+            if item.get("role") == "tool":
+                out.append(item)
+            continue
+        role = getattr(item, "role", None)
+        tool_calls = getattr(item, "tool_calls", None)
+        if role == "assistant" and tool_calls:
+            out.append(item)
+        elif role == "tool":
+            out.append(item)
+    return out
+
+
 class Diagnoser:
     """
     Agentic Diagnostic Assistant.
@@ -47,67 +87,67 @@ class Diagnoser:
         """
         yield serialize_data("thought", f"Analyzing symptoms for patient: {patient_name}...")
 
+        has_docs = bool(document_ids)
+        system_text = _SYSTEM_WITH_DOCUMENTS if has_docs else _SYSTEM_WITHOUT_DOCUMENTS
         messages = [
-            {
-                "role": "system", 
-                "content": (
-                    "You are a clinical decision-support Agent specializing in longitudinal patient analysis. "
-                    "Analyze current symptoms and provide a structured DiagnosisResponse. "
-                    "\n\nCONTEXTUAL AWARENESS:\n"
-                    "1. The documents provided are likely the PATIENT'S PREVIOUS MEDICAL RECORDS, RESEARCH PAPERS or CLINICAL GUIDELINES.\n"
-                    "2. Use 'search_library' to find historical patterns, previous lab results, or past treatments.\n"
-                    "3. Compare current symptoms to historical data to identify recurring conditions.\n"
-                    "4. Justify your diagnosis with evidence from these specific records if available."
-                )
-            },
-            {"role": "user", "content": f"Patient: {patient_name}\nSymptoms: {symptoms}"}
+            {"role": "system", "content": system_text},
+            {"role": "user", "content": f"Patient: {patient_name}\nSymptoms: {symptoms}"},
         ]
 
         # If an image is provided, we add it to the first message
         if image_base64:
             messages[1]["content"] = [
                 {"type": "text", "text": messages[1]["content"]},
-                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}}
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}},
             ]
 
         tools = [self.search_library.tool_spec]
 
-        for step in range(3): # Limit steps for diagnosis speed
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                tools=tools,
-                tool_choice="auto" if document_ids else "none"
-            )
-            
-            msg = response.choices[0].message
-            messages.append(msg)
+        if has_docs:
+            for _step in range(3):  # Limit steps for diagnosis speed
+                response = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    tools=tools,
+                    tool_choice="auto",
+                )
 
-            if not msg.tool_calls:
-                break
-            
-            for tc in msg.tool_calls:
-                args = json.loads(tc.function.arguments)
-                sq = args.get("sub_query")
-                
-                yield serialize_data("action", f"Consulting medical records for: '{sq}'...")
-                
-                # We call the search library tool
-                context = self.search_library(sq, document_ids or [])
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "name": "search_library",
-                    "content": context
-                })
+                msg = response.choices[0].message
+                messages.append(msg)
+
+                if not msg.tool_calls:
+                    break
+
+                for tc in msg.tool_calls:
+                    args = json.loads(tc.function.arguments)
+                    sq = args.get("sub_query")
+
+                    yield serialize_data("action", f"Consulting medical records for: '{sq}'...")
+
+                    context = self.search_library(sq, document_ids or [])
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "name": "search_library",
+                        "content": context,
+                    })
 
         yield serialize_data("thought", "Synthesizing clinical assessment...")
-        
+
+        json_messages = _messages_for_diagnosis_json(messages) + [
+            {
+                "role": "system",
+                "content": (
+                    "Generate the final DiagnosisResponse as JSON matching the schema. "
+                    "Be concise in free-text fields inside the JSON."
+                ),
+            },
+        ]
         final_response = self.client.chat.completions.create(
             model=self.model,
-            messages=messages + [{"role": "system", "content": "Generate final DiagnosisResponse JSON."}],
+            messages=json_messages,
             response_format=get_json_schema_for_model(DiagnosisResponse, strict=False),
-            temperature=0
+            temperature=0,
         )
 
         raw = final_response.choices[0].message.content

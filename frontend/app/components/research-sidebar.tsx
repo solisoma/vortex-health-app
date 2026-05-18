@@ -5,21 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Home,
-  NotebookPen,
-  NotepadTextDashed,
-  UploadIcon,
   FileText,
   LayoutGrid,
   ClipboardList,
-  Users,
-  AlertCircle,
   Quote,
-  BarChart3,
-  Settings,
   ChevronDown,
   ChevronLeft,
   LogOut,
-  Hexagon,
   Search,
 } from "lucide-react";
 import clsx from "clsx";
@@ -69,8 +61,17 @@ export const Sidebar = ({
         mobile && "w-[260px]",
       )}
     >
-      {/* Branding */}
-      <div className="h-20 flex items-center px-6 border-b border-white/5">
+      {/* Branding — links to marketing / landing */}
+      <Link
+        href="/"
+        onClick={() => {
+          if (mobile) onClose?.();
+        }}
+        className={clsx(
+          "h-20 flex items-center px-6 border-b border-white/5 hover:bg-white/5 transition-colors",
+          collapsed && !mobile ? "justify-center px-3" : "",
+        )}
+      >
         <div className="flex items-center gap-3">
           <div className="relative w-10 h-10 shrink-0">
             <div className="absolute inset-0 bg-[#1565C0] rounded-xl" />
@@ -89,7 +90,7 @@ export const Sidebar = ({
             </div>
           )}
         </div>
-      </div>
+      </Link>
 
       {/* Nav Section */}
       <nav className="flex-1 py-6 px-3 space-y-1 overflow-y-auto no-scrollbar">
@@ -99,6 +100,9 @@ export const Sidebar = ({
             <Link
               key={name}
               href={href}
+              onClick={() => {
+                if (mobile) onClose?.();
+              }}
               className={clsx(
                 "flex items-center gap-3 px-3 py-3 rounded-xl transition-all group relative",
                 collapsed && !mobile ? "justify-center" : "justify-start",

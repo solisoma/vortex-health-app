@@ -15,17 +15,14 @@ import {
   ZoomIn,
   ZoomOut,
   Download,
-  Printer,
   Crosshair,
   Maximize,
   ClipboardList,
   Loader2,
-  RotateCw
 } from "lucide-react";
 import clsx from "clsx";
 import Link from "next/link";
-
-const API = "http://localhost:8000";
+import { API_BASE_URL } from "../../lib/api";
 
 interface Finding {
   id: number;
@@ -67,7 +64,7 @@ export default function CitationViewerPage() {
 
   // Load history
   useEffect(() => {
-    fetch(`${API}/history/research`)
+    fetch(`${API_BASE_URL}/history/research`)
       .then(r => r.json())
       .then((data: SessionItem[]) => {
         const sess = Array.isArray(data) ? data : [];
@@ -89,7 +86,7 @@ export default function CitationViewerPage() {
   const loadFindings = useCallback(() => {
     if (!selectedSession) return;
     setLoading(true);
-    fetch(`${API}/research/${selectedSession}/findings?page=${currentPage}&size=1`)
+    fetch(`${API_BASE_URL}/research/${selectedSession}/findings?page=${currentPage}&size=1`)
       .then(r => r.json())
     .then((data: FindingsResponse) => {
         setFindingsData(data);
@@ -98,15 +95,15 @@ export default function CitationViewerPage() {
         
         const docId = find?.citation?.document_id;
         if (docId) {
-          fetch(`${API}/documents/${docId}/metadata`)
+          fetch(`${API_BASE_URL}/documents/${docId}/metadata`)
             .then(r => r.ok ? r.json() : null)
             .then(meta => setDocMeta(meta))
             .catch(() => setDocMeta(null));
 
           const citePage = find?.citation?.page;
           const contentUrl = citePage
-            ? `${API}/documents/${docId}/content?page=${citePage}`
-            : `${API}/documents/${docId}/content`;
+            ? `${API_BASE_URL}/documents/${docId}/content?page=${citePage}`
+            : `${API_BASE_URL}/documents/${docId}/content`;
           fetch(contentUrl)
             .then(r => r.ok ? r.json() : null)
             .then(data => setDocContent(data?.content || null))
@@ -254,7 +251,7 @@ export default function CitationViewerPage() {
               </div>
             </div>
             <a 
-              href={citation?.document_id ? `${API}/documents/${citation.document_id}/raw` : "#"} 
+              href={citation?.document_id ? `${API_BASE_URL}/documents/${citation.document_id}/raw` : "#"} 
               target="_blank"
               rel="noreferrer"
               className="w-full flex items-center justify-center gap-2 py-2.5 border border-slate-200 text-[#1565C0] font-bold text-xs rounded-xl hover:bg-slate-50 transition-all no-underline shadow-sm"
