@@ -14,7 +14,7 @@ export default function TaskTray() {
   const runningCount = tasks.filter((t) => t.status === "running").length;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[200] w-80 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden">
+    <div className="fixed bottom-6 right-6 z-200 w-80 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden">
       <button
         onClick={() => setCollapsed((c) => !c)}
         className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-page-bg transition-colors"

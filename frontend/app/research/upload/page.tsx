@@ -43,9 +43,12 @@ export default function AnalyzePage() {
     <div className="max-w-7xl mx-auto">
       {/* Page header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-text-strong">Analyze Documents</h1>
+        <h1 className="text-2xl font-bold text-text-strong">
+          Analyze Documents
+        </h1>
         <p className="text-sm text-text-label mt-1">
-          Select documents and ask any research question — or pick a template to get started.
+          Select documents and ask any research question — or pick a template to
+          get started.
         </p>
       </div>
 
@@ -53,10 +56,16 @@ export default function AnalyzePage() {
         {/* Step 1 — Document selector */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">1</div>
+            <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
+              1
+            </div>
             <div>
-              <h2 className="text-base font-bold text-text-strong">Select Documents</h2>
-              <p className="text-xs text-text-label">Choose which documents to include in the analysis.</p>
+              <h2 className="text-base font-bold text-text-strong">
+                Select Documents
+              </h2>
+              <p className="text-xs text-text-label">
+                Choose which documents to include in the analysis.
+              </p>
             </div>
           </div>
           <DocumentSelector
@@ -69,10 +78,16 @@ export default function AnalyzePage() {
         {/* Step 2 — Research query */}
         <div className="bg-surface rounded-2xl border border-border shadow-sm p-6 flex flex-col">
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">2</div>
+            <div className="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">
+              2
+            </div>
             <div>
-              <h2 className="text-base font-bold text-text-strong">Research Query</h2>
-              <p className="text-xs text-text-label">Ask anything — or pick a template to pre-fill.</p>
+              <h2 className="text-base font-bold text-text-strong">
+                Research Query
+              </h2>
+              <p className="text-xs text-text-label">
+                Ask anything — or pick a template to pre-fill.
+              </p>
             </div>
           </div>
 
@@ -99,12 +114,13 @@ export default function AnalyzePage() {
             <textarea
               value={query}
               onChange={(e) => {
-                if (e.target.value.length <= MAX_CHARS) setQuery(e.target.value);
+                if (e.target.value.length <= MAX_CHARS)
+                  setQuery(e.target.value);
               }}
               disabled={launched}
               placeholder="e.g. Find all patients who experienced hepatotoxicity after 90 days of treatment, and extract their age, dose, and outcome."
               rows={5}
-              className="w-full h-full min-h-[140px] rounded-xl border border-border bg-surface px-4 py-3
+              className="w-full h-full min-h-35 rounded-xl border border-border bg-surface px-4 py-3
                 text-sm text-text-body placeholder:text-text-label resize-none
                 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40
                 transition-all disabled:opacity-60"
@@ -121,7 +137,8 @@ export default function AnalyzePage() {
           <div className="flex items-start gap-2 mt-2.5 px-1">
             <span className="text-primary text-sm shrink-0">✦</span>
             <p className="text-xs text-text-label leading-relaxed">
-              Be specific — mention drugs, symptoms, conditions, time ranges, or patient attributes for best results.
+              Be specific — mention drugs, symptoms, conditions, time ranges, or
+              patient attributes for best results.
             </p>
           </div>
         </div>
@@ -130,13 +147,25 @@ export default function AnalyzePage() {
       {/* Run CTA */}
       <div className="flex items-center justify-between mt-6">
         <div className="flex items-center gap-2 text-xs text-text-muted">
-          <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <svg
+            className="w-4 h-4 text-primary"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
           <span>
-            {selectedDocIds.length} document{selectedDocIds.length !== 1 ? "s" : ""} selected
-            {query.trim() ? ` • "${query.trim().slice(0, 40)}${query.trim().length > 40 ? "…" : ""}"` : ""}
+            {selectedDocIds.length} document
+            {selectedDocIds.length !== 1 ? "s" : ""} selected
+            {query.trim()
+              ? ` • "${query.trim().slice(0, 40)}${query.trim().length > 40 ? "…" : ""}"`
+              : ""}
           </span>
         </div>
 
@@ -157,8 +186,18 @@ export default function AnalyzePage() {
           ) : (
             <>
               Run AI Analysis
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.5}
+                  d="M13 7l5 5m0 0l-5 5m5-5H6"
+                />
               </svg>
             </>
           )}
@@ -167,7 +206,8 @@ export default function AnalyzePage() {
 
       {!launched && (
         <p className="text-[11px] text-text-muted text-right mt-1.5">
-          Analysis runs in the background — you can freely navigate while it processes
+          Analysis runs in the background — you can freely navigate while it
+          processes
         </p>
       )}
     </div>
