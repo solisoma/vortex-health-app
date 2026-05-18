@@ -13,12 +13,14 @@ from sqlalchemy.orm import Session
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from db.session import SessionLocal, init_db
+from db.models import User
 
 # Import Services
 from api.services.document_service import DocumentService
 from api.services.research_service import ResearchService
 from api.services.diagnosis_service import DiagnosisService
 from api.services.cohort_service import CohortService
+from api.services.auth_service import AuthService
 
 # Ensure all tables exist
 init_db()
@@ -123,11 +125,37 @@ class CohortSummary(BaseModel):
     filter_criteria: Dict[str, Any] = {}
     created_at: datetime
 
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    role: str  # doctor | researcher | both
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+class UserOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+
 # ── Endpoints (Controllers) ───────────────────────────────────────────────────
 
 @app.get("/", tags=["Health"])
 def health_check():
     return {"status": "Vortex Health API is running."}
+
+@app.post("/auth/register", response_model=UserOut, tags=["Auth"])
+def register(request: RegisterRequest, db: Session = Depends(get_db)):
+    user = AuthService.register(db, request.name, request.email, request.password, request.role)
+    return UserOut(id=user.id, name=user.name, email=user.email, role=user.role)
+
+@app.post("/auth/login", response_model=UserOut, tags=["Auth"])
+def login(request: LoginRequest, db: Session = Depends(get_db)):
+    user = AuthService.login(db, request.email, request.password)
+    return UserOut(id=user.id, name=user.name, email=user.email, role=user.role)
 
 @app.get("/documents", response_model=List[DocumentSummary], tags=["Documents"])
 def list_documents(db: Session = Depends(get_db)):

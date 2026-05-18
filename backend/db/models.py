@@ -3,6 +3,15 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .session import Base
 
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=False)
+    hashed_password = Column(String, nullable=False)
+    role = Column(String, nullable=False, default="researcher")  # doctor | researcher | both
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
 class DocumentTree(Base):
     __tablename__ = "document_trees"
     id = Column(Integer, primary_key=True, index=True)
