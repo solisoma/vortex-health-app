@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect } from "react";
 import FileDropZone from "../../components/upload/FileDropZone";
-import { fetchDocuments, ingestDocument, type DocumentSummary } from "./api";
+import { fetchDocuments, type DocumentSummary } from "./api";
+import { useBackgroundTasks } from "../../context/background-tasks";
 
 
 
@@ -53,6 +54,7 @@ function getFileExt(name: string): string {
 
 
 export default function DocumentsPage() {
+  const { tasks, startUpload } = useBackgroundTasks();
   const [documents, setDocuments] = useState<TrackedDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,77 +83,47 @@ export default function DocumentsPage() {
     load();
   }, []);
 
-  // Handle new file uploads via POST /ingest
+  // Sync upload task progress from context back into the local document list
+  useEffect(() => {
+    tasks
+      .filter((t) => t.type === "upload")
+      .forEach((task) => {
+        const docId = task.id.replace("upload-", "");
+        setDocuments((prev) =>
+          prev.map((d) => {
+            if (d.document_id !== docId) return d;
+            if (task.status === "running")
+              return { ...d, status: "processing", progress: task.statusText };
+            if (task.status === "done")
+              return { ...d, status: "ready", progress: undefined };
+            if (task.status === "error")
+              return { ...d, status: "error", error: task.error };
+            if (task.status === "cancelled")
+              return { ...d, status: "error", error: "Cancelled" };
+            return d;
+          }),
+        );
+      });
+  }, [tasks]);
+
+  // Handle new file uploads — add placeholder then delegate to background context
   const handleFilesAdded = useCallback(
-    async (newFiles: File[]) => {
+    (newFiles: File[]) => {
       for (const file of newFiles) {
         const docId = generateDocId();
-        const tracked: TrackedDocument = {
-          document_id: docId,
-          file_name: file.name,
-          status: "uploading",
-          created_at: new Date().toISOString(),
-        };
-
-        // Add placeholder to the list
-        setDocuments((prev) => [tracked, ...prev]);
-
-        try {
-          const stream = ingestDocument(docId, file, nValue);
-          for await (const event of stream) {
-            if (event.type === "progress") {
-              const progressText =
-                typeof event.data === "string"
-                  ? event.data
-                  : ((event.data as Record<string, unknown>).message as string ??
-                    (event.data as Record<string, unknown>).status as string ??
-                    "Processing...");
-              setDocuments((prev) =>
-                prev.map((d) =>
-                  d.document_id === docId
-                    ? {
-                        ...d,
-                        status: "processing",
-                        progress: progressText,
-                      }
-                    : d,
-                ),
-              );
-            } else if (event.type === "result") {
-              setDocuments((prev) =>
-                prev.map((d) =>
-                  d.document_id === docId
-                    ? { ...d, status: "ready", progress: undefined }
-                    : d,
-                ),
-              );
-            }
-          }
-
-          setDocuments((prev) =>
-            prev.map((d) =>
-              d.document_id === docId && d.status !== "ready"
-                ? { ...d, status: "ready", progress: undefined }
-                : d,
-            ),
-          );
-        } catch (err) {
-          setDocuments((prev) =>
-            prev.map((d) =>
-              d.document_id === docId
-                ? {
-                    ...d,
-                    status: "error",
-                    error:
-                      err instanceof Error ? err.message : "Upload failed",
-                  }
-                : d,
-            ),
-          );
-        }
+        setDocuments((prev) => [
+          {
+            document_id: docId,
+            file_name: file.name,
+            status: "uploading",
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+        startUpload(file, docId, nValue);
       }
     },
-    [nValue],
+    [nValue, startUpload],
   );
 
   const handleRemoveDocument = useCallback((docId: string) => {
@@ -195,7 +167,7 @@ export default function DocumentsPage() {
 
           <FileDropZone
             onFilesAdded={handleFilesAdded}
-            disabled={processingCount > 0}
+            disabled={false}
           />
         </div>
 

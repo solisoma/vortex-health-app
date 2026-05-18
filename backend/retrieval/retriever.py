@@ -42,7 +42,7 @@ class DocumentRetriever:
     Exposes its internal 'drilling' process to the frontend in real-time.
     """
 
-    def __init__(self, document_id: Union[str, List[str]], tree_path: str = None):
+    def __init__(self, document_id: Union[str, List[str]], tree_path: str = None, cancel_event: "threading.Event" = None):
         if isinstance(document_id, list) and len(document_id) > 1:
             trees_and_n = []
             for d_id in document_id:
@@ -84,6 +84,8 @@ class DocumentRetriever:
         )
         self.final_result = None
         self._collected: List[ContextChunk] = []
+        import threading as _threading
+        self._cancel_event: _threading.Event = cancel_event or _threading.Event()
 
     def _ask_router(self, children: list, query: str, batch_size: int = 50) -> RouterResponse:
         batches = [(start, children[start : start + batch_size])
@@ -143,6 +145,8 @@ class DocumentRetriever:
 
     def _search_recursive(self, node: dict, query: str, update_sink: Any = None):
         """Recursively traverses the RAPTOR tree concurrently. Optionally sinks drill events to a queue."""
+        if self._cancel_event.is_set():
+            return
         children = node.get("children", [])
         if not children:
             content = node.get("content") or node.get("summary", "")
@@ -155,6 +159,8 @@ class DocumentRetriever:
             return
 
         try:
+            if self._cancel_event.is_set():
+                return
             router_res = self._ask_router(children, query)
             if not router_res.relevant_children:
                 return
@@ -259,6 +265,10 @@ class DocumentRetriever:
         tools = [self.search_library.tool_spec]
 
         for step in range(5):
+            if self._cancel_event.is_set():
+                yield serialize_data("cancelled", "Analysis cancelled by user")
+                return
+
             response = self.client.chat.completions.create(
                 model=self.model, messages=messages, tools=tools, tool_choice="auto"
             )
@@ -268,21 +278,32 @@ class DocumentRetriever:
             if not msg.tool_calls: break
 
             for tc in msg.tool_calls:
+                if self._cancel_event.is_set():
+                    yield serialize_data("cancelled", "Analysis cancelled by user")
+                    return
+
                 args = json.loads(tc.function.arguments)
                 sq = args.get("sub_query")
                 yield serialize_data("action", f"Drilling into documents for: '{sq}'...")
-                
+
                 # CALL THE STREAMING WRAPPER
                 context_gen = self.search_library_stream(sq)
                 try:
                     while True:
+                        if self._cancel_event.is_set():
+                            yield serialize_data("cancelled", "Analysis cancelled by user")
+                            return
                         part = next(context_gen)
                         yield part # Yield 'drill' SSE events to FE
                 except StopIteration as e:
                     # The return value of the generator is the final context string
                     res_context = e.value
-                
+
                 messages.append({"role": "tool", "tool_call_id": tc.id, "name": "search_library", "content": res_context})
+
+        if self._cancel_event.is_set():
+            yield serialize_data("cancelled", "Analysis cancelled by user")
+            return
 
         yield serialize_data("thought", "Compiling final evidence-based report...")
         

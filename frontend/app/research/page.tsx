@@ -61,12 +61,6 @@ interface ResearchHistoryItem {
   created_at: string;
 }
 
-interface DiagnosisHistoryItem {
-  id: number;
-  patient_name: string;
-  created_at: string;
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function DashboardHome() {
@@ -79,17 +73,21 @@ export default function DashboardHome() {
     async function loadDashboard() {
       try {
         // Fetch all data in parallel
-        const [docsRes, researchRes, diagnosisRes] = await Promise.all([
+        const [docsRes, researchRes, cohortsRes] = await Promise.all([
           fetch(`${API_BASE_URL}/documents`).then((r) =>
             r.ok ? (r.json() as Promise<DocumentSummary[]>) : [],
           ),
           fetch(`${API_BASE_URL}/history/research`).then((r) =>
             r.ok ? (r.json() as Promise<ResearchHistoryItem[]>) : [],
           ),
-          fetch(`${API_BASE_URL}/history/diagnosis`).then((r) =>
-            r.ok ? (r.json() as Promise<DiagnosisHistoryItem[]>) : [],
+          fetch(`${API_BASE_URL}/cohorts`).then((r) =>
+            r.ok ? (r.json() as Promise<any[]>) : [],
           ),
         ]);
+
+        const docsAnalyzed = new Set(
+          researchRes.flatMap((s: ResearchHistoryItem) => s.document_ids)
+        ).size;
 
         // Build stats from real data
         setStats([
@@ -114,22 +112,22 @@ export default function DashboardHome() {
             iconColor: "text-status-green",
           },
           {
-            label: "Diagnosis Sessions",
-            value: diagnosisRes.length,
+            label: "Docs Analyzed",
+            value: docsAnalyzed,
             change:
-              diagnosisRes.length > 0
-                ? `Latest: ${formatRelative(diagnosisRes[0].created_at)}`
-                : "No diagnoses yet",
+              docsAnalyzed > 0
+                ? `${docsRes.length > 0 ? Math.round((docsAnalyzed / docsRes.length) * 100) : 0}% of library`
+                : "No analyses yet",
             iconBg: "bg-amber-100",
-            iconColor: "text-likely-bg",
+            iconColor: "text-amber-600",
           },
           {
-            label: "Total Analyses",
-            value: researchRes.length + diagnosisRes.length,
+            label: "Saved Cohorts",
+            value: cohortsRes.length,
             change:
-              researchRes.length + diagnosisRes.length > 0
-                ? "All-time total"
-                : "Get started!",
+              cohortsRes.length > 0
+                ? `Latest: ${cohortsRes[0].name}`
+                : "No cohorts yet",
             iconBg: "bg-purple-100",
             iconColor: "text-purple-600",
           },

@@ -132,8 +132,7 @@ export default function ResearchHistoryList({
                 ) : (
                   <button
                     onClick={() => setConfirmDeleteId(item.id)}
-                    className="p-1 rounded-lg text-text-label hover:text-severe hover:bg-severe-bg 
-                      transition-all opacity-0 group-hover:opacity-100"
+                    className="p-1 rounded-lg text-severe hover:bg-severe-bg transition-all"
                     aria-label={`Delete session ${item.id}`}
                   >
                     <svg

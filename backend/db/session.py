@@ -30,3 +30,16 @@ def init_db():
     # Import ALL models so Base.metadata knows about every table
     from .models import DocumentTree, IngestionCheckpoint, Patient, DiagnosisSession, ResearchSession, ResearchResultRow, Cohort  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    _apply_migrations()
+
+def _apply_migrations():
+    """Add missing columns to existing tables without dropping data."""
+    from sqlalchemy import text, inspect
+    inspector = inspect(engine)
+    with engine.connect() as conn:
+        # diagnosis_sessions.patient_id
+        if "diagnosis_sessions" in inspector.get_table_names():
+            cols = [c["name"] for c in inspector.get_columns("diagnosis_sessions")]
+            if "patient_id" not in cols:
+                conn.execute(text("ALTER TABLE diagnosis_sessions ADD COLUMN patient_id INTEGER REFERENCES patients(id)"))
+                conn.commit()

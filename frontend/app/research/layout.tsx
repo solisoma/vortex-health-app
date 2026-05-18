@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { Sidebar } from "../components/research-sidebar";
 import { Header } from "../components/research-header";
+import { BackgroundTasksProvider } from "../context/background-tasks";
+import TaskTray from "../components/TaskTray";
 
 const PAGE_TITLES: Record<string, { title: string; subtitle?: string }> = {
   "/research": { title: "Research Dashboard" },
@@ -46,6 +48,7 @@ export default function DashboardLayout({
   const pageInfo = PAGE_TITLES[pathname] ?? { title: "Research Dashboard" };
 
   return (
+    <BackgroundTasksProvider>
     <div className="min-h-screen bg-page-bg">
       {/* Desktop Sidebar — fixed to viewport */}
       <div
@@ -100,6 +103,8 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+      <TaskTray />
     </div>
+    </BackgroundTasksProvider>
   );
 }

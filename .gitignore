@@ -1,0 +1,11 @@
+# Claude Code memory & session files
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env*.local

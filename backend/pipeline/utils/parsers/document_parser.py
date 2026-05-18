@@ -6,9 +6,9 @@ from pipeline.utils.core.helper_fns import deserialize_branch
 
 class StatefulDocumentParser(BaseStatefulParser):
     """Parses a document logically chunk-by-chunk with stateful checkpointing."""
-    
-    def __init__(self, document_id: str, file_path: str):
-        super().__init__(document_id, file_path)
+
+    def __init__(self, document_id: str, file_path: str, cancel_event=None):
+        super().__init__(document_id, file_path, cancel_event=cancel_event)
 
     def process_document_statefully(self, extractor_func: Callable[[str], List[str]], n_value: Optional[int] = None) -> Generator[str, None, Branch]:
         """Main loop for stateful document parsing with progress streaming."""
@@ -40,6 +40,11 @@ class StatefulDocumentParser(BaseStatefulParser):
             if page_num <= resume_from:
                 continue
 
+            if self._cancel_event.is_set():
+                yield "cancelled"
+                self._clear_checkpoint()
+                return
+
             yield f"Parsing segment {page_num} of {total_pages}..."
             page_branches = self.tree_builder.build_branch_recursive(
                 text=page_text,
@@ -57,8 +62,18 @@ class StatefulDocumentParser(BaseStatefulParser):
                 last_header=current_active_header
             )
 
+        if self._cancel_event.is_set():
+            yield "cancelled"
+            self._clear_checkpoint()
+            return
+
         yield "Generating segment summaries..."
         self.tree_builder.summarize_tree_recursive(master_document_branch)
+
+        if self._cancel_event.is_set():
+            yield "cancelled"
+            self._clear_checkpoint()
+            return
 
         if n_value is not None:
             N = n_value
@@ -66,7 +81,7 @@ class StatefulDocumentParser(BaseStatefulParser):
         else:
             N = max(3, min(8, math.ceil(total_pages / 10)))
             yield f"Auto-tuning knowledge hierarchy (N={N})..."
-        
+
         self.tree_builder.cluster_tree_recursive(master_document_branch, N=N)
 
         yield "Finalizing ingestion..."

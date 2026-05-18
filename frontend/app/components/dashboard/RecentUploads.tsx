@@ -23,7 +23,7 @@ export default function RecentUploads({ uploads }: RecentUploadsProps) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border">
-              {["File Name", "Type", "Records", "Uploaded"].map((col) => (
+              {["File Name", "Type", "Uploaded"].map((col) => (
                 <th key={col} className="px-5 py-2 text-left text-[11px] font-semibold text-text-label uppercase tracking-wider">
                   {col}
                 </th>
@@ -45,7 +45,6 @@ export default function RecentUploads({ uploads }: RecentUploadsProps) {
                   </div>
                 </td>
                 <td className="px-5 py-3 text-text-label">{file.type}</td>
-                <td className="px-5 py-3 text-text-body">{file.records.toLocaleString()}</td>
                 <td className="px-5 py-3 text-text-label whitespace-nowrap">{file.uploadedDate}</td>
                 <td className="px-5 py-3">
                   <button className="p-1 rounded-lg text-text-label hover:text-text-body hover:bg-page-bg transition-colors opacity-0 group-hover:opacity-100">

@@ -14,8 +14,13 @@ import NarrativeSummary from "../../components/findings/NarrativeSummary";
 import ResearchHistoryList from "../../components/findings/ResearchHistoryList";
 import DynamicDataTable from "../../components/findings/DynamicDataTable";
 import ResearchChart from "../../components/findings/ResearchChart";
-import ExportActions from "../../components/findings/ExportActions";
+import ExportActions, {
+  exportCSV,
+  exportJSON,
+  exportSummaryTxt,
+} from "../../components/findings/ExportActions";
 import NextSteps from "../../components/findings/NextSteps";
+import RaptorTreeView from "../../components/findings/RaptorTreeView";
 
 // Page Component
 
@@ -198,26 +203,34 @@ export default function FindingsPage() {
           </p>
         </div>
         {session && (
-          <div className="flex items-center gap-2">
-            <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-text-body hover:bg-page-bg transition-colors">
-              💾 Save Study
-            </button>
+          <div className="relative group">
             <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-nav-blue transition-colors shadow-sm">
               Export Results
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M19 9l-7 7-7-7"
-                />
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
+            <div className="absolute right-0 top-full mt-1 w-44 bg-white border border-border rounded-xl shadow-xl py-1.5 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+              <button
+                onClick={() => exportCSV(resultData!, activeSessionId!)}
+                disabled={!resultData?.data_table?.length}
+                className="w-full px-4 py-2 text-left text-xs font-semibold text-text-body hover:bg-page-bg flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                📄 Export CSV
+              </button>
+              <button
+                onClick={() => exportJSON(resultData!, activeSessionId!)}
+                className="w-full px-4 py-2 text-left text-xs font-semibold text-text-body hover:bg-page-bg flex items-center gap-2"
+              >
+                📊 Export JSON
+              </button>
+              <button
+                onClick={() => exportSummaryTxt(resultData!, session.query_text, activeSessionId!)}
+                className="w-full px-4 py-2 text-left text-xs font-semibold text-text-body hover:bg-page-bg flex items-center gap-2"
+              >
+                📋 Export Report
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -306,9 +319,10 @@ export default function FindingsPage() {
             {/* Left — dynamic data table */}
             <DynamicDataTable rows={dataTable} schema={schema} />
 
-            {/* Right — chart + citations */}
+            {/* Right — chart + RAPTOR tree + citations */}
             <div className="flex flex-col gap-4">
               {chart && <ResearchChart chart={chart} />}
+              <RaptorTreeView resultData={resultData} />
 
               {/* Citations card */}
               {citations.length > 0 && (

@@ -80,11 +80,16 @@ export default function CitationViewerPage() {
       });
   }, []);
 
+  // Reset to page 1 whenever the selected session changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedSession]);
+
   // Load findings
   const loadFindings = useCallback(() => {
     if (!selectedSession) return;
     setLoading(true);
-    fetch(`${API}/research/${selectedSession}/findings?page=${currentPage}&page_size=1`)
+    fetch(`${API}/research/${selectedSession}/findings?page=${currentPage}&size=1`)
       .then(r => r.json())
     .then((data: FindingsResponse) => {
         setFindingsData(data);
@@ -98,7 +103,11 @@ export default function CitationViewerPage() {
             .then(meta => setDocMeta(meta))
             .catch(() => setDocMeta(null));
 
-          fetch(`${API}/documents/${docId}/content`)
+          const citePage = find?.citation?.page;
+          const contentUrl = citePage
+            ? `${API}/documents/${docId}/content?page=${citePage}`
+            : `${API}/documents/${docId}/content`;
+          fetch(contentUrl)
             .then(r => r.ok ? r.json() : null)
             .then(data => setDocContent(data?.content || null))
             .catch(() => setDocContent(null));
@@ -216,19 +225,17 @@ export default function CitationViewerPage() {
             <h3 className="text-[15px] font-bold text-slate-800 mb-6">Finding Details</h3>
             <div className="space-y-5">
               <DetailRow label="Patient ID" value={finding?.patient_id ?? "—"} />
-              <DetailRow label="Finding" value={data.Finding ?? data.finding ?? "—"} />
-              <DetailRow label="Medication" value={data.Medication ?? data.medication ?? "—"} />
-              <DetailRow label="Onset Date" value={data.Onset_Date ?? data.onset_date ?? "—"} />
-              <DetailRow label="Severity" value={
-                <span className={clsx(
-                  "px-3 py-1 text-[10px] font-bold rounded-md uppercase tracking-wider",
-                  (data.Severity || data.severity || "").toLowerCase() === 'high' ? "bg-red-50 text-red-600" :
-                  (data.Severity || data.severity || "").toLowerCase() === 'low' ? "bg-emerald-50 text-emerald-600" :
-                  "bg-orange-50 text-orange-600"
-                )}>
-                  {data.Severity ?? data.severity ?? "Moderate"}
-                </span>
-              } />
+              {Object.entries(data).length > 0 ? (
+                Object.entries(data).map(([key, val]) => (
+                  <DetailRow
+                    key={key}
+                    label={key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())}
+                    value={val != null && val !== "" ? String(val) : "—"}
+                  />
+                ))
+              ) : (
+                <p className="text-xs text-slate-400 italic">No extracted attributes for this citation.</p>
+              )}
             </div>
           </div>
 
@@ -299,6 +306,11 @@ export default function CitationViewerPage() {
             {/* Document Preview Header Title */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between no-print">
               <h3 className="text-[15px] font-bold text-slate-800">Document Preview</h3>
+              {citation?.page && (
+                <span className="text-xs font-semibold text-slate-400 bg-slate-100 px-2 py-1 rounded-lg">
+                  Showing page {citation.page} text
+                </span>
+              )}
             </div>
 
             {/* PDF Toolbar */}
@@ -387,18 +399,37 @@ export default function CitationViewerPage() {
 
                       <div className="text-[15px] leading-[1.8] text-slate-700 font-medium whitespace-pre-wrap">
                         {(() => {
-                           const evidence = citation?.quote;
-                           if (!evidence || !docContent.includes(evidence)) return docContent;
-                           const parts = docContent.split(evidence);
-                           return (
-                             <>
-                               {parts[0]}
-                               <span className="bg-yellow-200/90 px-1 rounded-sm shadow-md ring-2 ring-yellow-400/20 font-bold text-slate-900 mx-0.5">
-                                 {evidence}
-                               </span>
-                               {parts.slice(1).join(evidence)}
-                             </>
-                           );
+                          const evidence = citation?.quote;
+                          if (!evidence) return docContent;
+
+                          // Build a regex that tolerates whitespace/case differences
+                          // between the AI-generated quote and the extracted text
+                          let regex: RegExp;
+                          try {
+                            const escaped = evidence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                            const pattern = escaped.replace(/\s+/g, '\\s+');
+                            regex = new RegExp(`(${pattern})`, 'i');
+                          } catch {
+                            return docContent;
+                          }
+
+                          const parts = docContent.split(regex);
+                          if (parts.length === 1) return docContent; // no match found
+
+                          return (
+                            <>
+                              {parts.map((part, i) =>
+                                i % 2 === 1 ? (
+                                  <span
+                                    key={i}
+                                    className="bg-yellow-200/90 px-1 rounded-sm shadow-md ring-2 ring-yellow-400/20 font-bold text-slate-900 mx-0.5"
+                                  >
+                                    {part}
+                                  </span>
+                                ) : part
+                              )}
+                            </>
+                          );
                         })()}
                       </div>
                     </div>

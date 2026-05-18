@@ -19,11 +19,14 @@ export async function fetchDocuments(): Promise<DocumentSummary[]> {
  */
 export async function* runQuery(
   request: QueryRequest,
+  signal?: AbortSignal,
+  taskId?: string,
 ): AsyncGenerator<SSEEvent> {
   const res = await fetch(`${API_BASE_URL}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
+    body: JSON.stringify({ ...request, task_id: taskId }),
+    signal,
   });
 
   if (!res.ok) {
