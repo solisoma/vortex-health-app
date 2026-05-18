@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { API_BASE_URL } from "../lib/api";
-import { createSession, deleteSession } from "../lib/session";
+import { createSession, deleteSession, getSession } from "../lib/session";
 
 export type AuthState = {
   error?: string;
@@ -92,4 +92,8 @@ export async function loginAction(
 export async function logoutAction() {
   await deleteSession();
   redirect("/");
+}
+
+export async function getSessionAction() {
+  return await getSession();
 }
