@@ -17,7 +17,7 @@ export interface UploadedFile {
   name: string;
   type: FileType;
   sizeBytes: number;
-  recordCount: number | null; // null until backend returns count
+  recordCount: number | null; 
   status: FileStatus;
   uploadedAt: Date;
   error?: string;
