@@ -15,7 +15,6 @@ import {
   XCircle,
   Ban,
   ArrowRight,
-  Settings,
 } from "lucide-react";
 import { useBackgroundTasks } from "../context/background-tasks";
 import type { BackgroundTask } from "../context/background-tasks";
@@ -365,13 +364,17 @@ export const Header = ({ onToggleSidebar, userName = "" }: HeaderProps) => {
               </div>
             </button>
             <div className="absolute right-0 top-full mt-2 w-40 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden opacity-0 invisible group-hover/avatar:opacity-100 group-hover/avatar:visible transition-all">
-              <button
-                onClick={() => { router.push("/research/settings"); }}
-                className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                <Settings size={14} className="text-slate-400" />
-                Settings
-              </button>
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-red-500 hover:bg-red-50 transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                  </svg>
+                  Sign out
+                </button>
+              </form>
             </div>
           </div>
         </div>
