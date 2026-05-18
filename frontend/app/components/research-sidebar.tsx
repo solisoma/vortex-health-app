@@ -167,33 +167,6 @@ export const Sidebar = ({
               </p>
             </div>
           )}
-          {(!collapsed || mobile) && (
-            confirmingLogout ? (
-              <div className="flex items-center gap-1.5">
-                <form action={logoutAction}>
-                  <button
-                    type="submit"
-                    className="text-[10px] font-black text-red-400 hover:text-red-300 transition-colors px-1.5 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20"
-                  >
-                    Yes
-                  </button>
-                </form>
-                <button
-                  onClick={() => setConfirmingLogout(false)}
-                  className="text-[10px] font-black text-white/40 hover:text-white/70 transition-colors px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10"
-                >
-                  No
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmingLogout(true)}
-                className="text-white/20 hover:text-red-400 transition-colors"
-              >
-                <LogOut size={14} />
-              </button>
-            )
-          )}
         </div>
 
         {/* Workspace Mode Toggle */}

@@ -51,15 +51,11 @@ export function NavHeader({ onNavigate }: NavHeaderProps) {
             <span className="sm:hidden">Offline</span>
           </div>
           
-          {/* Quick desktop switch button */}
-          <button
-            onClick={handleToggleMode}
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 hover:border-white/20 transition-all text-xs font-bold text-white shadow-sm"
-            title="Switch to Research Workspace"
-          >
-            <BookOpen size={14} className="opacity-90" />
-            <span className="tracking-tight">Research View</span>
-          </button>
+          {/* Static desktop mode badge */}
+          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/10 text-xs font-bold text-white/80 shadow-sm select-none">
+            <Stethoscope size={14} className="opacity-80" />
+            <span className="tracking-tight">Clinical Mode</span>
+          </div>
 
           <button onClick={() => setOpen(v => !v)} aria-label="Menu"
             className="p-2 rounded-lg hover:bg-white/15 transition-colors">
